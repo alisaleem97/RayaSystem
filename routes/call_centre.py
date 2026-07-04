@@ -204,16 +204,37 @@ def view_call_centre_patient(visit_id: str, request: Request, session: Session =
         "all_visits": all_visits
     })
 
+def _deduct_inventory_if_first_action(visit: PatientVisit, session: Session):
+    if not visit.is_printed and not visit.is_called:
+        # Automatic deduction of tests from inventory
+        for order in visit.orders:
+            if order.test_id and order.status != "no_sample":
+                # Find available tests in inventory ordered by nearest expiration_date
+                inventory_items = session.exec(
+                    select(Inventory).where(
+                        Inventory.material_type == "Test",
+                        Inventory.test_id == order.test_id,
+                        Inventory.quantity > 0
+                    ).order_by(Inventory.expiration_date.asc())
+                ).all()
+                
+                if inventory_items:
+                    # Deduct 1 from the nearest expiring item
+                    inventory_items[0].quantity -= 1
+                    session.add(inventory_items[0])
+
 # ✅ NEW: Added request dependency to track WHO marked the patient as called
 @router.post("/api/mark-called/{visit_id}")
 def mark_called(visit_id: str, request: Request, session: Session = Depends(get_session)):
     if not require_permission(request, session, "call_centre", "mark_called"):
         return JSONResponse({"success": False, "message": "Permission Denied"}, status_code=403)
     current_user = get_current_user(request, session)
-    visit = session.exec(select(PatientVisit).where(PatientVisit.visit_id == visit_id)).first()
+    visit = session.exec(select(PatientVisit).options(selectinload(PatientVisit.orders)).where(PatientVisit.visit_id == visit_id)).first()
     if not visit:
         raise HTTPException(status_code=404, detail="Visit not found")
     
+    _deduct_inventory_if_first_action(visit, session)
+
     visit.is_called = True
     session.add(visit)
 
@@ -242,24 +263,9 @@ def mark_printed(visit_id: str, request: Request, session: Session = Depends(get
     if not visit:
         raise HTTPException(status_code=404, detail="Visit not found")
     
+    _deduct_inventory_if_first_action(visit, session)
+
     if not visit.is_printed:
-        # Automatic deduction of tests from inventory
-        for order in visit.orders:
-            if order.test_id and order.status != "no_sample":
-                # Find available tests in inventory ordered by nearest expiration_date
-                inventory_items = session.exec(
-                    select(Inventory).where(
-                        Inventory.material_type == "Test",
-                        Inventory.test_id == order.test_id,
-                        Inventory.quantity > 0
-                    ).order_by(Inventory.expiration_date.asc())
-                ).all()
-                
-                if inventory_items:
-                    # Deduct 1 from the nearest expiring item
-                    inventory_items[0].quantity -= 1
-                    session.add(inventory_items[0])
-                    
         visit.is_printed = True
         session.add(visit)
 
@@ -292,6 +298,9 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
     patient = session.get(Patient, visit.patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
+        
+    if visit.remaining_amount > 0:
+        return JSONResponse({"success": False, "error": "The patient has remaining money not paid."}, status_code=400)
     
     query = select(Order).options(
         selectinload(Order.test).selectinload(TestDefinition.test_parameters).selectinload(TestParameter.parameter),

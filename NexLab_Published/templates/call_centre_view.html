@@ -613,6 +613,11 @@ ${resultsText}`;
     }
 
     function printSelected() {
+        {% if visit and visit.remaining_amount > 0 %}
+        showModal('error', 'Payment Required', 'The patient has remaining money not paid.');
+        return;
+        {% endif %}
+
         const selectedIds = getSelectedOrderIds();
         if (selectedIds.length === 0) {
             showModal('error', 'Select Tests', 'Please select at least one test to print.');
@@ -622,6 +627,11 @@ ${resultsText}`;
     }
 
     async function sendWhatsApp() {
+        {% if visit and visit.remaining_amount > 0 %}
+        showModal('error', 'Payment Required', 'The patient has remaining money not paid.');
+        return;
+        {% endif %}
+
         if (!visitId) {
             showModal('error', 'Error', 'No visit record found for this patient.');
             return;

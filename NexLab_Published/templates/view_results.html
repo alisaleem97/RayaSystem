@@ -213,11 +213,11 @@
                 renderGrid(data.results);
                 updateSelectedCount();
             } else {
-                alert('Error: ' + data.error);
+                showModal('error', 'Error', 'Error: ' + data.error);
             }
         } catch (err) {
             console.error(err);
-            alert('Failed to load results');
+            showModal('error', 'Failed', 'Failed to load results');
         }
     }
 
@@ -336,12 +336,17 @@
     }
 
     function printSelected() {
+        {% if visit and visit.remaining_amount > 0 %}
+        showModal('error', 'Payment Required', 'The patient has remaining money not paid.');
+        return;
+        {% endif %}
+
         const selectedIds = Array.from(document.querySelectorAll('.order-select:checked'))
             .map(cb => cb.dataset.id)
             .filter(id => id !== '');
         
         if (selectedIds.length === 0) {
-            alert('Please select at least one test to print.');
+            showModal('error', 'Selection Required', 'Please select at least one test to print.');
             return;
         }
 

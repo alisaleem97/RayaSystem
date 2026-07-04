@@ -92,6 +92,12 @@ def print_report(patient_id: str, request: Request, session: Session = Depends(g
             .where(PatientVisit.patient_id == patient.id)
             .order_by(PatientVisit.id.desc())
         ).first()
+
+    if visit and visit.remaining_amount > 0:
+        return HTMLResponse(
+            content="<script>alert('The patient has remaining money not paid.'); window.close();</script>", 
+            status_code=403
+        )
     
     lab_info = session.exec(select(LabInfo).limit(1)).first()
     template = session.exec(select(PrintTemplate).where(PrintTemplate.template_name == "result_report")).first()

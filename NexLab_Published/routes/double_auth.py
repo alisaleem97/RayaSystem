@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from datetime import datetime
 
 from database import get_session
-from models import Patient, PatientVisit, Order, TestDefinition, Result, ResultDetail
+from models import Patient, PatientVisit, Order, TestDefinition, Result, ResultDetail, Inventory
 # ✅ NEW: Added log_audit_action to imports
 from routes.helpers import templates, get_current_user, log_audit_action, log_activity_action, require_permission, build_patient_visit_data
 
@@ -159,6 +159,20 @@ def rerun_order(order_id: int, request: Request, session: Session = Depends(get_
         if order.status not in ("authorized", "double_authorized"):
             return JSONResponse({"success": False, "message": f"Cannot rerun from status '{order.status}'. Only authorized tests can be rerun."}, status_code=400)
             
+        # Automatic deduction of tests from inventory for ReRun
+        if order.test_id:
+            inventory_items = session.exec(
+                select(Inventory).where(
+                    Inventory.material_type == "Test",
+                    Inventory.test_id == order.test_id,
+                    Inventory.quantity > 0
+                ).order_by(Inventory.expiration_date.asc())
+            ).all()
+            
+            if inventory_items:
+                inventory_items[0].quantity -= 1
+                session.add(inventory_items[0])
+
         result = session.exec(select(Result).where(Result.order_id == order_id)).first()
         if result:
             # Standalone result value backup
