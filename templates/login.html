@@ -28,8 +28,12 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
   perspective: 1000px;
   transition: background 0.5s ease;
 }
@@ -52,12 +56,13 @@ body.on-fire {
 
 /* ================= UI & CARD ================= */
 .login-wrapper {
+  box-sizing: border-box;
   background: var(--card-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  padding: 40px;
+  padding: clamp(22px, 5vw, 40px);
   border-radius: 30px;
-  width: 340px;
+  width: min(400px, 100%);
   text-align: center;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   position: relative;
@@ -68,7 +73,7 @@ body.on-fire {
 body.on-fire .login-wrapper { box-shadow: 0 25px 50px -12px rgba(255, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
 
 .svg-container {
-  width: 260px; height: 260px; margin: -20px auto 20px; overflow: visible;
+  width: min(260px, 68vw); height: min(260px, 68vw); margin: -20px auto 20px; overflow: visible;
   filter: drop-shadow(0 20px 20px rgba(0,0,0,0.5)); position: relative;
 }
 
@@ -102,9 +107,9 @@ body.on-fire .login-wrapper { box-shadow: 0 25px 50px -12px rgba(255, 0, 0, 0.4)
 /* ================= ERROR BUBBLE ================= */
 .error-bubble {
   position: absolute; top: -10px; left: 50%; transform: translate(-50%, -100%) scale(0);
-  background: var(--angry-red); color: white; padding: 14px 24px; border-radius: 50px;
+  background: var(--angry-red); color: white; padding: 12px 20px; border-radius: 28px;
   font-weight: 800; font-size: 0.85rem; box-shadow: 0 8px 25px rgba(255, 42, 42, 0.6);
-  white-space: nowrap; z-index: 10; pointer-events: none; letter-spacing: 0.5px;
+  white-space: normal; max-width: min(300px, 82vw); width: max-content; z-index: 10; pointer-events: none; letter-spacing: 0.5px;
 }
 .bubble-tail {
   position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%);

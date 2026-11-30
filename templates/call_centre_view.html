@@ -184,24 +184,24 @@
     }
 </style>
 
-<div class="bg-white rounded-3xl shadow-sm border border-slate-200 mb-4 p-5 relative overflow-hidden">
-    <div class="absolute top-4 right-4">
+<div class="bg-white rounded-3xl shadow-sm border border-slate-200 mb-4 p-4 sm:p-5 relative overflow-hidden">
+    <div class="sm:absolute sm:top-4 sm:right-4 mb-3 sm:mb-0 flex justify-end">
         <a href="/call-centre"
             class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition">←
             Back to List</a>
     </div>
 
-    <div class="flex items-start gap-4">
+    <div class="flex items-start gap-3 sm:gap-4">
         <div
-            class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl font-bold flex-shrink-0 mt-1">
+            class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl sm:text-2xl font-bold flex-shrink-0 mt-1">
             {{ patient.full_name[0] if patient.full_name else '?' }}
         </div>
 
-        <div class="flex-1 min-w-0 pr-24">
-            <h3 class="text-xl font-bold text-slate-800 mb-3"><span
+        <div class="flex-1 min-w-0 sm:pr-36">
+            <h3 class="text-lg sm:text-xl font-bold text-slate-800 mb-3 break-words"><span
                     class="text-slate-500 text-sm font-semibold mr-1">Name:</span>{{ patient.full_name }}</h3>
 
-            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-2 gap-x-4 text-sm text-slate-700 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-2 gap-x-4 text-sm text-slate-700 mb-4">
                 <div class="truncate" title="ID: {{ patient.patient_id }}"><span
                         class="font-semibold text-slate-500">ID:</span> <span
                         class="font-mono font-bold bg-slate-100 px-1 rounded">{{ patient.patient_id }}</span></div>
@@ -256,7 +256,7 @@
 
 <!-- Previous Results -->
 {% if all_visits and all_visits|length > 0 %}
-<div class="bg-[#d29b9b] rounded-t-lg px-4 py-2 mb-0 flex items-center gap-6 border border-[#c18686]">
+<div class="bg-[#d29b9b] rounded-t-lg px-4 py-2 mb-0 flex flex-wrap items-center gap-3 sm:gap-6 border border-[#c18686]">
     <div class="font-bold text-[#5c2a2a] whitespace-nowrap">Previous Results</div>
     <div class="flex flex-wrap gap-2">
         {% for v in all_visits %}
@@ -303,7 +303,7 @@
 </div>
 
 <div id="aiModal"
-    class="fixed inset-0 z-[9999] hidden bg-slate-900/40 backdrop-blur-sm flex items-center justify-center transition-opacity">
+    class="fixed inset-0 z-[9999] p-4 hidden bg-slate-900/40 backdrop-blur-sm flex items-center justify-center transition-opacity">
     <div
         class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col transform scale-95 transition-transform overflow-hidden border border-slate-200">
         <div class="bg-indigo-600 px-6 py-4 flex justify-between items-center text-white">
@@ -328,22 +328,22 @@
 </div>
 
 <div
-    class="fixed bottom-10 left-[calc(50%+128px)] -translate-x-1/2 px-6 py-3 bg-white/90 backdrop-blur-md shadow-2xl rounded-3xl border border-slate-200 flex items-center gap-4 z-50 transition-all hover:scale-[1.02]">
+    class="fixed bottom-4 sm:bottom-8 left-1/2 lg:left-[calc(50%+136px)] -translate-x-1/2 w-[calc(100vw-1.5rem)] sm:w-auto max-w-full px-3 sm:px-6 py-2.5 sm:py-3 bg-white/95 backdrop-blur-md shadow-2xl rounded-2xl sm:rounded-3xl border border-slate-200 flex flex-wrap items-center justify-center gap-2 sm:gap-4 z-50 transition-all">
     <button onclick="analyseResults()"
-        class="px-5 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition flex items-center gap-2 shadow-md active:scale-95 transform duration-200">
+        class="px-3.5 sm:px-5 py-2 bg-indigo-600 text-white text-xs sm:text-sm font-bold rounded-xl hover:bg-indigo-700 transition flex items-center gap-1.5 sm:gap-2 shadow-md active:scale-95 transform duration-200">
         <i class="fas fa-microscope text-xs"></i> Analyse
     </button>
     <button onclick="markAsCalled()"
-        class="px-5 py-2 bg-slate-800 text-white text-sm font-bold rounded-xl hover:bg-slate-900 transition flex items-center gap-2 shadow-md active:scale-95 transform duration-200">
+        class="px-3.5 sm:px-5 py-2 bg-slate-800 text-white text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-900 transition flex items-center gap-1.5 sm:gap-2 shadow-md active:scale-95 transform duration-200">
         <i class="fas fa-phone-alt text-xs"></i> Called
     </button>
     <button id="whatsappBtn" onclick="sendWhatsApp()"
-        class="px-5 py-2 bg-[#25D366] text-white text-sm font-bold rounded-xl hover:bg-[#128C7E] transition flex items-center gap-2 shadow-md active:scale-95 transform duration-200">
-        <i class="fab fa-whatsapp text-base"></i> WhatsApp
+        class="px-3.5 sm:px-5 py-2 bg-[#25D366] text-white text-xs sm:text-sm font-bold rounded-xl hover:bg-[#128C7E] transition flex items-center gap-1.5 sm:gap-2 shadow-md active:scale-95 transform duration-200">
+        <i class="fab fa-whatsapp text-sm sm:text-base"></i> WhatsApp
     </button>
     <button onclick="printSelected()"
-        class="px-5 py-2 bg-slate-100 text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-200 transition flex items-center gap-2 shadow-md active:scale-95 transform duration-200">
-        <i class="fas fa-print text-base text-slate-500"></i> Print
+        class="px-3.5 sm:px-5 py-2 bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold rounded-xl hover:bg-slate-200 transition flex items-center gap-1.5 sm:gap-2 shadow-md active:scale-95 transform duration-200">
+        <i class="fas fa-print text-sm sm:text-base text-slate-500"></i> Print
     </button>
 </div>
 

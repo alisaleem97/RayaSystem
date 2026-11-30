@@ -369,6 +369,23 @@
             font-family: monospace;
         }
 
+        @media (max-width: 1100px) {
+            .designer-container {
+                grid-template-columns: 1fr;
+                height: auto;
+                padding: 12px;
+                gap: 16px;
+            }
+            .panel {
+                max-height: 360px;
+            }
+            .canvas-container {
+                padding: 16px;
+                justify-content: flex-start;
+                overflow-x: auto;
+            }
+        }
+
         @page {
             size: auto;
             margin: 0;
@@ -430,14 +447,14 @@
 
 <body>
     <header
-        class="bg-white shadow-sm px-6 py-4 flex justify-between items-center no-print border-b sticky top-0 z-[2000]">
-        <div class="flex items-center gap-4">
-            <div class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
+        class="bg-white shadow-sm px-4 py-3 sm:px-6 sm:py-4 flex flex-wrap justify-between items-center gap-3 no-print border-b sticky top-0 z-[2000]">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+            <div class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center shrink-0">
                 <i class="fas fa-file-invoice text-emerald-600"></i>
             </div>
-            <h1 class="text-xl font-bold text-slate-800 border-r pr-4 border-slate-200">Result Designer</h1>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-800 sm:border-r sm:pr-4 border-slate-200">Result Designer</h1>
             <!-- Custom Paper Size Inputs -->
-            <div class="flex items-center bg-slate-100 p-1 rounded-lg gap-2 border border-slate-200 ml-2 text-xs">
+            <div class="flex items-center bg-slate-100 p-1 rounded-lg gap-2 border border-slate-200 text-xs">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-500 uppercase">Width</label>
                     <input type="text" id="paperWidth" value="210mm" onchange="updatePaperSize()" class="w-16 px-1 py-0.5 rounded border border-slate-300 text-center font-mono focus:ring-1 focus:ring-blue-500">
@@ -447,14 +464,14 @@
                     <input type="text" id="paperHeight" value="297mm" onchange="updatePaperSize()" class="w-16 px-1 py-0.5 rounded border border-slate-300 text-center font-mono focus:ring-1 focus:ring-blue-500">
                 </div>
             </div>
-            <div class="flex gap-1 ml-2">
+            <div class="flex gap-1">
                 <button class="tool-btn active" onclick="toggleGrid()" id="gridToggleBtn" title="Snap to Grid (10px)"><i
                         class="fas fa-border-all"></i> Grid</button>
                 <button class="tool-btn" onclick="undo()" title="Undo (Ctrl+Z)"><i class="fas fa-undo"></i></button>
                 <button class="tool-btn" onclick="redo()" title="Redo (Ctrl+Y)"><i class="fas fa-redo"></i></button>
             </div>
         </div>
-        <div class="flex gap-3">
+        <div class="flex flex-wrap gap-2 sm:gap-3">
             <button onclick="resetDesign()" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Clear All</button>
             <button onclick="loadDesign()" class="btn btn-secondary"><i class="fas fa-download"></i> Load Saved</button>
             <button onclick="saveDesign()" class="btn btn-primary"><i class="fas fa-save"></i> Save Design</button>

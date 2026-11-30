@@ -4,13 +4,13 @@
 {% block page_title %}View Deleted Patient{% endblock %}
 {% block content %}
 <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-    <div class="p-6 border-b border-slate-200">
-        <div class="flex items-center justify-between">
+    <div class="p-4 sm:p-6 border-b border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-lg font-semibold text-slate-800">Deleted Patient Details</h3>
                 <p class="text-sm text-slate-500">Patient ID: <strong class="font-mono">{{ patient.patient_id }}</strong></p>
             </div>
-            <div class="flex gap-3">
+            <div class="flex flex-wrap gap-2 sm:gap-3">
                 <a href="/patients/deleted" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">← Back</a>
                 <a href="/patients/restore/{{ patient.patient_id }}" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
                     onclick="return confirm('Restore this patient?')">♻️ Restore Patient</a>

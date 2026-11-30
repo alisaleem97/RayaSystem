@@ -176,24 +176,24 @@
 </style>
 
 <!-- Patient Header -->
-<div class="bg-white rounded-3xl shadow-sm border border-slate-200 mb-4 p-5 relative overflow-hidden">
-    <div class="absolute top-4 right-4">
+<div class="bg-white rounded-3xl shadow-sm border border-slate-200 mb-4 p-4 sm:p-5 relative overflow-hidden">
+    <div class="sm:absolute sm:top-4 sm:right-4 mb-3 sm:mb-0 flex justify-end">
         <a href="/patients/edit/{{ patient.patient_id }}{% if visit %}?visit_id={{ visit.visit_id }}{% endif %}"
             class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium transition">←
             Back to Patient</a>
     </div>
 
-    <div class="flex items-start gap-4">
+    <div class="flex items-start gap-3 sm:gap-4">
         <div
-            class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl font-bold flex-shrink-0 mt-1">
+            class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl sm:text-2xl font-bold flex-shrink-0 mt-1">
             {{ patient.full_name[0] if patient.full_name else '?' }}
         </div>
 
-        <div class="flex-1 min-w-0 pr-24">
-            <h3 class="text-xl font-bold text-slate-800 mb-3"><span
+        <div class="flex-1 min-w-0 sm:pr-36">
+            <h3 class="text-lg sm:text-xl font-bold text-slate-800 mb-3 break-words"><span
                     class="text-slate-500 text-sm font-semibold mr-1">Name:</span>{{ patient.full_name }}</h3>
 
-            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-2 gap-x-4 text-sm text-slate-700 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-2 gap-x-4 text-sm text-slate-700 mb-4">
                 <div class="truncate" title="ID: {{ patient.patient_id }}"><span
                         class="font-semibold text-slate-500">ID:</span> <span
                         class="font-mono font-bold bg-slate-100 px-1 rounded">{{ patient.patient_id }}</span></div>
@@ -249,7 +249,7 @@
 
 <!-- Previous Results -->
 {% if all_visits and all_visits|length > 0 %}
-<div class="bg-[#d29b9b] rounded-t-lg px-4 py-2 mb-0 flex items-center gap-6 border border-[#c18686]">
+<div class="bg-[#d29b9b] rounded-t-lg px-4 py-2 mb-0 flex flex-wrap items-center gap-3 sm:gap-6 border border-[#c18686]">
     <div class="font-bold text-[#5c2a2a] whitespace-nowrap">Previous Results</div>
     <div class="flex flex-wrap gap-2">
         {% for v in all_visits %}
@@ -313,7 +313,7 @@
     </div>
 
     <!-- Footer with Save -->
-    <div class="save-footer p-4 bg-white border-t border-slate-200 rounded-b-xl flex items-center justify-between"
+    <div class="save-footer p-4 bg-white border-t border-slate-200 rounded-b-xl flex flex-wrap items-center justify-between gap-3"
         id="saveFooter" style="display:none;">
         <div class="text-sm text-slate-500">
             <span id="resultStats"></span>
@@ -1470,7 +1470,7 @@
 
 <!-- No Sample Reason Modal -->
 <div id="noSampleReasonModal"
-    class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity">
+    class="hidden fixed inset-0 z-[1000] p-4 flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity">
     <div class="bg-white rounded-[20px] shadow-2xl w-full max-w-md overflow-hidden transform scale-95 opacity-0 transition-all duration-200"
         id="noSampleModalContent">
         <!-- Header -->
@@ -1512,7 +1512,7 @@
 
 <!-- Paragraph Editor Modal -->
 <div id="paragraphModal"
-    class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
+    class="hidden fixed inset-0 z-[1000] p-4 flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
     <div class="bg-white rounded-[20px] shadow-2xl w-full max-w-3xl overflow-hidden transform scale-95 opacity-0 transition-all duration-200"
         id="paragraphModalContent">
         <!-- Header -->
@@ -1546,7 +1546,7 @@
 </div>
 
 <!-- View Rerun Paragraph Modal -->
-<div id="viewRerunParagraphModal" class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
+<div id="viewRerunParagraphModal" class="hidden fixed inset-0 z-[1000] p-4 flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity opacity-0">
     <div class="bg-white rounded-[20px] shadow-2xl w-full max-w-3xl overflow-hidden transform scale-95 opacity-0 transition-all duration-200" id="viewRerunParagraphModalContent">
         <div class="bg-indigo-50 px-6 py-4 border-b border-indigo-100 flex justify-between items-center">
             <div class="flex items-center gap-2 text-indigo-800 font-bold text-lg">

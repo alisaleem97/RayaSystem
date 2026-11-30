@@ -34,7 +34,20 @@
             background: #e2e8f0;
             display: flex;
             justify-content: center;
+            overflow-x: auto;
             font-family: 'FormaDJRArabic', 'Inter', sans-serif;
+        }
+
+        @media screen and (max-width: 820px) {
+            body {
+                justify-content: flex-start;
+            }
+            #pagesContainer {
+                align-items: flex-start !important;
+                padding: 56px 12px 20px;
+                width: max-content !important;
+                min-width: 100%;
+            }
         }
 
         .report-canvas {

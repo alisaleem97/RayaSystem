@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-6">
-    <div class="p-6 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+    <div class="p-4 sm:p-6 border-b border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-3">
         <h2 class="text-xl font-bold text-slate-800">🚫 No Sample Holding Area</h2>
         <span class="bg-red-100 text-red-800 text-sm px-3 py-1 rounded-full font-bold border border-red-200 shadow-sm">
             {{ orders|length }} Missing Samples
@@ -137,7 +137,7 @@ function confirmReceiveSample() {
 </script>
 
 <!-- Confirm Receive Sample Modal -->
-<div id="receiveSampleModal" class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity">
+<div id="receiveSampleModal" class="hidden fixed inset-0 z-[1000] p-4 flex items-center justify-center bg-black/40 backdrop-blur-sm transition-opacity">
     <div class="bg-white rounded-[20px] shadow-2xl w-full max-w-md overflow-hidden transform scale-95 opacity-0 transition-all duration-200" id="receiveModalContent">
         <!-- Header -->
         <div class="bg-emerald-50/70 px-6 py-5 border-b border-emerald-100 flex flex-col">

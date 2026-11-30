@@ -16,7 +16,7 @@
     </div>
     <div class="p-6">
         <form id="expenseForm" action="/expenses-entry/create" method="POST" enctype="multipart/form-data">
-            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                 <!-- Expense Type -->
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase mb-2">ExpensesTypes</label>
@@ -51,13 +51,13 @@
                 </div>
                 
                 <!-- File -->
-                <div>
+                <div class="sm:col-span-2 lg:col-span-1">
                     <label class="block text-xs font-bold text-slate-500 uppercase mb-2">File</label>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap sm:flex-nowrap gap-2">
                         <input type="file" name="file"
-                               class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                               class="block w-full min-w-0 text-sm text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
                         <button type="submit" id="submitBtn"
-                                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm whitespace-nowrap">
+                                class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg text-sm font-semibold transition shadow-sm whitespace-nowrap">
                             Save Expense
                         </button>
                     </div>

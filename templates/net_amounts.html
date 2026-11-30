@@ -11,20 +11,20 @@
 
 <!-- Date Selection Form -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="p-6">
+    <div class="p-4 sm:p-6">
         <form action="/reports/net-amounts" method="GET" class="flex flex-wrap items-end gap-4">
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Date</label>
                 <input type="text" name="start_date" id="start_date" required value="{{ start_date }}"
-                    class="datepicker w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Date</label>
                 <input type="text" name="end_date" id="end_date" required value="{{ end_date }}"
-                    class="datepicker w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
             <button type="submit"
-                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm">
                 Generate Report
             </button>
         </form>

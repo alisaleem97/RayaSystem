@@ -11,36 +11,36 @@
 
 <!-- Filter Form -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="p-6">
+    <div class="p-4 sm:p-6">
         <form action="/reports/remain" method="GET" class="flex flex-wrap items-end gap-4">
 
             <!-- Dates and Times -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Date</label>
                 <input type="text" name="start_date" required value="{{ start_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Time</label>
                 <input type="text" name="start_time" required value="{{ start_time }}"
-                    class="timepicker w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="timepicker w-full sm:w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Date</label>
                 <input type="text" name="end_date" required value="{{ end_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Time</label>
                 <input type="text" name="end_time" required value="{{ end_time }}"
-                    class="timepicker w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="timepicker w-full sm:w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
             <!-- Additional Filters -->
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">User</label>
-                <select name="user_id" class="w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer hover:bg-slate-50">
+                <select name="user_id" class="w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer hover:bg-slate-50">
                     <option value="all">All Users</option>
                     {% for u in users %}
                     <option value="{{ u.id }}" {% if user_filter == u.id|string %}selected{% endif %}>{{ u.full_name }}</option>
@@ -48,20 +48,20 @@
                 </select>
             </div>
             
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Patient ID</label>
                 <input type="text" name="patient_id" placeholder="Ex: PT-45..." value="{{ patient_id_filter }}"
-                    class="w-40 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="w-full sm:w-40 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
             
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Patient Name</label>
                 <input type="text" name="patient_name" placeholder="Name..." value="{{ patient_name_filter }}"
-                    class="w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
             <button type="submit"
-                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm ml-auto">
+                class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm sm:ml-auto">
                 Generate Report
             </button>
         </form>

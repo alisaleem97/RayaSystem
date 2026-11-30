@@ -11,26 +11,26 @@
 
 <!-- Filter Form -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="p-6">
+    <div class="p-4 sm:p-6">
         <form action="/reports/expenses" method="GET" class="flex flex-wrap items-end gap-4">
             
             <!-- Dates (From - To in DD-MM-YYYY) -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Date</label>
                 <input type="text" name="start_date" required value="{{ start_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
             
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Date</label>
                 <input type="text" name="end_date" required value="{{ end_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
             <!-- Expense Type Dropdown -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Type</label>
-                <select name="type_id" class="w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer">
+                <select name="type_id" class="w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer">
                     <option value="all">All Types</option>
                     {% for etype in expense_types %}
                     <option value="{{ etype.id }}" {% if type_filter == etype.id|string %}selected{% endif %}>{{ etype.type_name }}</option>
@@ -39,9 +39,9 @@
             </div>
 
             <!-- User Filter Dropdown -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">User</label>
-                <select name="user_id" class="w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer select2">
+                <select name="user_id" class="w-full sm:w-48 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer select2">
                     <option value="all">All Users</option>
                     {% for u in users %}
                     <option value="{{ u.id }}" {% if user_filter == u.id|string %}selected{% endif %}>{{ u.full_name }}</option>
@@ -50,7 +50,7 @@
             </div>
 
             <!-- Buttons -->
-            <div class="flex items-center gap-2 ml-auto">
+            <div class="flex items-center justify-end gap-2 w-full sm:w-auto sm:ml-auto">
                 <a href="/reports/expenses" class="text-xs font-medium text-slate-600 hover:text-slate-800 transition-colors uppercase tracking-wider px-3 py-2">
                     Reset
                 </a>

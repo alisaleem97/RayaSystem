@@ -128,47 +128,50 @@
             height: 40px;
         }
 
-        /* ─── Global Fixed-Size Table Styles ─────────────────────────────── */
-        /* Wrapper: horizontal scroll if content still overflows, but table
-           itself won't grow beyond the viewport/container width.            */
+        /* ─── Global Responsive Table & Layout Styles ─────────────────────── */
         .overflow-x-auto {
             overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            max-width: 100%;
         }
 
-        /* Make every data table fixed-layout so columns don't stretch to
-           fit content. Combined with overflow-x-auto on the wrapper this
-           keeps the table at a stable width while allowing a horizontal
-           scrollbar only when necessary.                                     */
         table {
-            table-layout: fixed;
+            table-layout: auto;
             width: 100%;
-            min-width: 600px; /* stay readable on narrow containers */
             border-collapse: collapse;
         }
 
-        /* All header cells: wrap text, consistent padding.                  */
         table thead th {
-            white-space: normal !important;
-            word-break: break-word;
-            overflow-wrap: break-word;
-            vertical-align: bottom;
+            white-space: nowrap;
+            vertical-align: middle;
         }
 
-        /* All body cells: allow text to wrap so rows expand vertically
-           instead of pushing the table wider.                               */
         table tbody td {
-            white-space: normal !important;
-            word-break: break-word;
+            vertical-align: middle;
+            word-break: normal;
             overflow-wrap: break-word;
-            vertical-align: top;
         }
 
-        /* Default column width distribution – each column gets an equal
-           share. Individual pages can override with inline width/style on
-           <th> elements when they need custom proportions.                   */
-        table th,
-        table td {
-            max-width: 0;   /* forces fixed-layout to honour table-layout:fixed */
+        @media (max-width: 640px) {
+            table th.px-6,
+            table td.px-6 {
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+            }
+            table th.px-4,
+            table td.px-4 {
+                padding-left: 0.625rem !important;
+                padding-right: 0.625rem !important;
+            }
+            table th.py-4,
+            table td.py-4 {
+                padding-top: 0.625rem !important;
+                padding-bottom: 0.625rem !important;
+            }
+            .modal-content {
+                padding: 1.25rem;
+                width: 92%;
+            }
         }
         
         /* Force status font colors to black globally */
@@ -279,13 +282,13 @@
 </head>
 <body class="bg-background text-slate-800">
     
-    <div class="flex h-screen overflow-hidden">
+    <div class="flex h-screen h-[100dvh] overflow-hidden">
         
         <!-- Sidebar Overlay (Mobile) -->
         <div id="sidebarOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden lg:hidden transition-opacity duration-300" onclick="toggleSidebar()"></div>
 
         <!-- Sidebar -->
-        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-secondary text-white flex flex-col shadow-xl transform -translate-x-full lg:static lg:translate-x-0 transition-transform duration-300 ease-in-out rounded-[2rem] lg:my-4 lg:ml-4">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] bg-secondary text-white flex flex-col shadow-xl transform -translate-x-full lg:static lg:translate-x-0 transition-transform duration-300 ease-in-out rounded-r-2xl lg:rounded-[2rem] lg:my-4 lg:ml-4">
             <div class="h-16 flex items-center justify-center relative border-b border-slate-700 px-4">
                 <h1 class="text-xl font-bold tracking-wider">🔬 <span class="text-accent">NEX</span>LAB</h1>
                 <button onclick="toggleSidebar()" class="lg:hidden absolute right-4 text-slate-400 hover:text-white focus:outline-none">
@@ -711,26 +714,26 @@
         </aside>
 
         <!-- Main Content -->
-        <div class="flex-1 flex flex-col overflow-hidden">
+        <div class="flex-1 flex flex-col overflow-hidden min-w-0">
             <!-- Topbar -->
-            <header class="h-16 bg-white shadow-sm flex items-center justify-between px-4 lg:px-6 z-10 relative">
-                <div class="flex items-center">
-                    <button id="sidebarToggle" onclick="toggleSidebar()" class="text-slate-500 hover:text-slate-700 focus:outline-none lg:hidden mr-3">
+            <header class="h-14 sm:h-16 bg-white shadow-sm flex items-center justify-between gap-2 px-3 sm:px-4 lg:px-6 z-10 relative shrink-0">
+                <div class="flex items-center min-w-0 flex-1 mr-1">
+                    <button id="sidebarToggle" onclick="toggleSidebar()" class="text-slate-500 hover:text-slate-700 focus:outline-none lg:hidden mr-2 sm:mr-3 shrink-0 p-1 -ml-1 rounded-lg hover:bg-slate-100">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
-                    <h2 class="text-base lg:text-lg font-semibold text-slate-700 truncate max-w-[120px] sm:max-w-[200px] md:max-w-none">{% block page_title %}Dashboard{% endblock %}</h2>
+                    <h2 class="text-sm sm:text-base lg:text-lg font-semibold text-slate-700 truncate">{% block page_title %}Dashboard{% endblock %}</h2>
                 </div>
                 
                 <!-- Center: Lab Name -->
-                <div class="absolute left-1/2 -translate-x-1/2 hidden md:block">
+                <div class="hidden xl:block shrink-0 mx-2">
                     {% if global_lab_name %}
-                    <div class="bg-indigo-600 text-white px-5 py-1.5 rounded-lg text-sm font-bold tracking-wide shadow-sm border border-indigo-700 whitespace-nowrap">
+                    <div class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold tracking-wide shadow-sm border border-indigo-700 whitespace-nowrap max-w-xs truncate">
                         🔬 {{ global_lab_name }}
                     </div>
                     {% endif %}
                 </div>
                 
-                <div class="flex items-center space-x-4">
+                <div class="flex items-center gap-1.5 sm:gap-3 lg:gap-4 shrink-0">
                     <!-- AI Setup Agent Trigger (Static Topbar) -->
                     {% if current_user %}
                     <button
@@ -794,15 +797,15 @@
                     </button>
                     {% endif %}
                     
-                    <div class="flex items-center space-x-2 border-l border-slate-200 pl-4">
-                        <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold">{{ current_user.full_name[0]|upper if current_user else 'A' }}</div>
-                        <span class="text-sm font-medium text-slate-600">{{ current_user.full_name if current_user else 'Admin' }}</span>
+                    <div class="flex items-center gap-2 border-l border-slate-200 pl-2 sm:pl-4">
+                        <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm shrink-0" title="{{ current_user.full_name if current_user else 'Admin' }}">{{ current_user.full_name[0]|upper if current_user else 'A' }}</div>
+                        <span class="hidden sm:inline-block text-sm font-medium text-slate-600 max-w-[120px] md:max-w-[180px] truncate">{{ current_user.full_name if current_user else 'Admin' }}</span>
                     </div>
                 </div>
             </header>
 
             <!-- Page Content -->
-            <main class="flex-1 overflow-x-hidden overflow-y-auto bg-background p-4 lg:p-6">
+            <main class="flex-1 overflow-x-hidden overflow-y-auto bg-background p-3 sm:p-4 lg:p-6">
                 {% block content %}{% endblock %}
             </main>
         </div>
@@ -956,13 +959,6 @@
     
     <!-- Sidebar Scripts -->
     <script>
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            sidebar.classList.toggle('-translate-x-full');
-            overlay.classList.toggle('hidden');
-        }
-
         function toggleSubMenu(id) {
             const menu = document.getElementById(id);
             const chevron = document.getElementById(id + '-chevron');
@@ -970,6 +966,14 @@
             if (menu) menu.classList.toggle('open');
             if (chevron) chevron.classList.toggle('rotate');
         }
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1024) {
+                const overlay = document.getElementById('sidebarOverlay');
+                if (overlay) overlay.classList.add('hidden');
+                document.body.style.overflow = '';
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', () => {
             // Auto-expand active menu
@@ -982,16 +986,6 @@
                     if (chevron) chevron.classList.add('rotate');
                 }
             }
-
-            // Escape to close sidebar
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    const sidebar = document.getElementById('sidebar');
-                    if (sidebar && !sidebar.classList.contains('-translate-x-full')) {
-                        toggleSidebar();
-                    }
-                }
-            });
         });
     </script>
 

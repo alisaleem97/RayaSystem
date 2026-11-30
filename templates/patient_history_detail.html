@@ -2,21 +2,21 @@
 {% block title %}History: {{ patient.full_name }} - NexLab{% endblock %}
 {% block page_title %}Patient Audit Trail{% endblock %}
 {% block content %}
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 p-5 relative overflow-hidden">
-    <div class="absolute top-4 right-4">
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 p-4 sm:p-5 relative overflow-hidden">
+    <div class="sm:absolute sm:top-4 sm:right-4 mb-3 sm:mb-0 flex justify-end">
         <a href="/patient-history"
             class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold transition">
             ← Back to Search
         </a>
     </div>
 
-    <div class="flex items-start gap-4">
+    <div class="flex items-start gap-3 sm:gap-4">
         <div
-            class="w-14 h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-2xl font-bold flex-shrink-0">
+            class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl sm:text-2xl font-bold flex-shrink-0">
             {{ patient.full_name[0] if patient.full_name else '?' }}
         </div>
-        <div class="flex-1">
-            <h2 class="text-xl font-bold text-slate-800 mb-2">{{ patient.full_name }}</h2>
+        <div class="flex-1 min-w-0 sm:pr-36">
+            <h2 class="text-lg sm:text-xl font-bold text-slate-800 mb-2 break-words">{{ patient.full_name }}</h2>
             <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
                 <span><strong class="text-slate-400">ID:</strong> <span
                         class="font-mono font-bold bg-slate-100 px-1 rounded">{{ patient.patient_id }}</span></span>

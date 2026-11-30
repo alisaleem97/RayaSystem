@@ -45,7 +45,7 @@
                 <h3 class="text-lg font-semibold text-slate-800">Edit Patient</h3>
                 <p class="text-sm text-slate-500">Patient ID: <strong class="font-mono">{{ patient.patient_id }}</strong></p>
             </div>
-            <div class="flex gap-3">
+            <div class="flex flex-wrap gap-2 sm:gap-3">
                 <a href="/patients" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">← Back</a>
                 {% if latest_visit and has_button('patient_edit', 'delete_visit') %}
                 <button type="button" onclick="showDeleteVisitModal()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">🗑️ Delete Visit</button>

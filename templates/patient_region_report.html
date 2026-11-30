@@ -11,27 +11,27 @@
 
 <!-- Filter Form -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-    <div class="p-6">
+    <div class="p-4 sm:p-6">
         <form action="/reports/patient-region" method="GET" class="flex flex-wrap items-end gap-4">
 
             <!-- Dates -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Date</label>
                 <input type="text" name="start_date" required value="{{ start_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Date</label>
                 <input type="text" name="end_date" required value="{{ end_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
             <!-- Region Filter -->
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Region</label>
                 <select name="region_id"
-                    class="border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm min-w-[150px]">
+                    class="w-full sm:w-auto border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm min-w-[150px]">
                     <option value="all" {% if region_filter == 'all' %}selected{% endif %}>All Regions</option>
                     {% for r in regions %}
                     <option value="{{ r.id }}" {% if region_filter == r.id|string %}selected{% endif %}>{{ r.region_name }}</option>
@@ -40,7 +40,7 @@
             </div>
 
             <button type="submit"
-                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm ml-auto">
+                class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm sm:ml-auto">
                 Generate Report
             </button>
         </form>

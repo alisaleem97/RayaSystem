@@ -60,18 +60,18 @@
 </style>
 
 <div class="bg-white rounded-xl shadow-sm border border-slate-200">
-    <div class="p-6 border-b border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4">
+    <div class="p-4 sm:p-6 border-b border-slate-200 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
             <h3 class="text-lg font-semibold text-slate-800">Inventory Items</h3>
             <p class="text-sm text-slate-500">Track and manage tests and supplies</p>
         </div>
         
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <!-- Search Filter -->
-            <form method="GET" action="/inventory" class="relative group flex items-center gap-2">
-                <div class="relative">
+            <form method="GET" action="/inventory" class="relative group flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div class="relative flex-1 sm:flex-initial">
                     <input type="text" name="search" value="{{ search }}" placeholder="Search items..." 
-                           class="pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all w-64 group-hover:border-slate-300">
+                           class="pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all w-full sm:w-64 group-hover:border-slate-300">
                     <div class="absolute left-3 top-2.5 text-slate-400 group-hover:text-indigo-500 transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                     </div>
@@ -79,10 +79,10 @@
                 
                 <input type="hidden" name="expires_soon" id="hidden_expires_soon" value="{{ 'true' if expires_soon else '' }}">
                 
-                <button type="button" onclick="toggleExpiresSoon()" class="px-4 py-2 rounded-lg text-sm font-medium border transition-colors flex items-center gap-2 
+                <button type="button" onclick="toggleExpiresSoon()" class="px-3 sm:px-4 py-2 rounded-lg text-sm font-medium border transition-colors flex items-center gap-2 
                     {% if expires_soon %} bg-red-50 text-red-600 border-red-200 hover:bg-red-100 {% else %} bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 {% endif %}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    Expires in 30 Days
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span>Expires in 30 Days</span>
                 </button>
 
                 <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition duration-200">
@@ -100,7 +100,7 @@
             {% if has_button('inventory', 'create') %}
 
             <button onclick="toggleForm('addInventoryForm')" 
-                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-200 flex items-center gap-2 shadow-sm ml-2">
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-200 flex items-center gap-2 shadow-sm">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                 Add Material
             </button>

@@ -65,34 +65,34 @@
 
 <!-- Filter Form -->
 <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6">
-    <div class="p-6">
+    <div class="p-4 sm:p-6">
         <form action="/reports/tests-number" method="GET" class="flex flex-wrap items-end gap-4">
 
             <!-- Dates and Times -->
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Date</label>
                 <input type="text" name="start_date" required value="{{ start_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">From Time</label>
                 <input type="text" name="start_time" required value="{{ start_time }}"
-                    class="timepicker w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="timepicker w-full sm:w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
-            <div class="ml-4">
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Date</label>
                 <input type="text" name="end_date" required value="{{ end_date }}"
-                    class="datepicker w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="datepicker w-full sm:w-36 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
-            <div>
+            <div class="w-full sm:w-auto">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">To Time</label>
                 <input type="text" name="end_time" required value="{{ end_time }}"
-                    class="timepicker w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    class="timepicker w-full sm:w-24 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
             </div>
 
             <!-- Additional Filters -->
-            <div class="ml-4" style="min-width: 250px;">
+            <div class="w-full sm:w-auto sm:min-w-[240px]">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Test Name</label>
                 <select id="test_id" name="test_id" class="w-full h-11 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer">
                     <option value="all">All Tests</option>
@@ -102,7 +102,7 @@
                 </select>
             </div>
             
-            <div style="min-width: 200px;">
+            <div class="w-full sm:w-auto sm:min-w-[200px]">
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Device</label>
                 <select id="device_id" name="device_id" class="w-full h-11 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-white cursor-pointer">
                     <option value="all">All Devices</option>
@@ -113,7 +113,7 @@
             </div>
 
             <button type="submit"
-                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm ml-auto">
+                class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg text-sm font-semibold transition shadow-sm sm:ml-auto">
                 Generate Report
             </button>
         </form>

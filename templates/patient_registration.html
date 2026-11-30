@@ -113,7 +113,7 @@
         <div class="p-6 space-y-6">
             
             <!-- Returning Patient Banner -->
-            <div id="returningPatientBanner" class="flex items-center gap-3 p-4 bg-amber-50 border border-amber-300 rounded-xl">
+            <div id="returningPatientBanner" class="flex flex-wrap items-center gap-3 p-4 bg-amber-50 border border-amber-300 rounded-xl">
                 <svg class="w-6 h-6 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                 </svg>
@@ -503,7 +503,7 @@
                     <p class="text-sm text-green-600">Patient ID: <strong class="font-mono">{{ last_patient_id }}</strong></p>
                 </div>
             </div>
-            <div class="flex gap-3">
+            <div class="flex flex-wrap gap-2 sm:gap-3">
                 <!-- Print Barcode Button - UNCHANGED -->
                 <button onclick="printBarcode('{{ last_patient_id }}')"
                     class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition duration-200 flex items-center">

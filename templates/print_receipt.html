@@ -38,13 +38,18 @@ body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
 .section-title { font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb; }
 .element-category { margin-bottom: 20px; }
 .category-title { font-size: 13px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+@media (max-width: 1100px) {
+  .designer-container { grid-template-columns: 1fr; height: auto; padding: 12px; gap: 16px; }
+  .panel { max-height: 360px; }
+  .preview-area { overflow-x: auto; }
+}
 @media print { body * { visibility: hidden; } .paper-preview, .paper-preview * { visibility: visible; } .paper-preview { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: none; box-shadow: none; margin: 0; padding: 0; } .design-element { border: none; background: transparent; } .design-element .delete-btn, .design-element .resize-handle { display: none; } .no-print { display: none !important; } }
 </style>
 </head>
 <body>
-<header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center no-print">
-<h1 class="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent"><i class="fas fa-receipt mr-2"></i>Receipt Designer</h1>
-<div class="flex gap-3">
+<header class="bg-white shadow-sm px-4 py-3 sm:px-6 sm:py-4 flex flex-wrap justify-between items-center gap-3 no-print">
+<h1 class="text-xl sm:text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent"><i class="fas fa-receipt mr-2"></i>Receipt Designer</h1>
+<div class="flex flex-wrap gap-2 sm:gap-3">
 <button onclick="saveDesign()" class="btn btn-success"><i class="fas fa-save"></i> Save Design</button>
 <button onclick="loadDesign()" class="btn btn-secondary"><i class="fas fa-download"></i> Load Design</button>
 <a href="/patient-registration" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
@@ -145,7 +150,7 @@ body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
 <!-- Center Panel: Preview -->
 <div class="preview-area">
 <h2 class="section-title">Receipt Preview</h2>
-<div class="grid grid-cols-4 gap-4 mb-4">
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
 <div><label class="block text-sm font-medium text-gray-700 mb-1">Paper Width</label><input type="text" id="paperWidth" value="80mm" onchange="updatePaperSize()" class="w-full border border-gray-300 rounded-lg px-3 py-2"></div>
 <div><label class="block text-sm font-medium text-gray-700 mb-1">Paper Height</label><input type="text" id="paperHeight" value="auto" onchange="updatePaperSize()" class="w-full border border-gray-300 rounded-lg px-3 py-2"></div>
 <div><label class="block text-sm font-medium text-gray-700 mb-1">Margin</label><input type="text" id="margin" value="0" onchange="updatePaperSize()" class="w-full border border-gray-300 rounded-lg px-3 py-2"></div>
