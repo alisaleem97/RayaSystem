@@ -142,9 +142,10 @@ def build_patient_visit_data(session, request, status_filter=None, defaults_toda
             test_info = {"name": order.test.test_name, "color": status_color}
 
             if order.package_name:
-                if order.package_name not in packages:
-                    packages[order.package_name] = []
-                packages[order.package_name].append(test_info)
+                for pkg_name in [n.strip() for n in order.package_name.split(",") if n.strip()]:
+                    if pkg_name not in packages:
+                        packages[pkg_name] = []
+                    packages[pkg_name].append(test_info)
             else:
                 standalones.append(test_info)
 

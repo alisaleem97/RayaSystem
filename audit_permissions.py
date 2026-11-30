@@ -23,6 +23,8 @@ PAGES_REGISTRY = {
         {"key": "print_barcode", "label": "Print Barcode"},
         {"key": "print_receipt", "label": "Print Receipt"},
         {"key": "discount", "label": "Discount"},
+        {"key": "remove", "label": "Remove Test"},
+        {"key": "delete_visit", "label": "Delete Visit"},
     ]},
     "deleted_patients": {"label": "Deleted Patients", "group": "Patient Management", "buttons": [
         {"key": "restore", "label": "Restore"},
@@ -166,6 +168,9 @@ PAGES_REGISTRY = {
         {"key": "view", "label": "View Report"},
     ]},
     "tests_number": {"label": "Tests Number", "group": "Reports", "buttons": [
+        {"key": "view", "label": "View Report"},
+    ]},
+    "visits_number": {"label": "Visits Number", "group": "Reports", "buttons": [
         {"key": "view", "label": "View Report"},
     ]},
     "expenses_report": {"label": "Expenses Report", "group": "Reports", "buttons": [

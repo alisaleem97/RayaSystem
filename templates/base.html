@@ -552,7 +552,7 @@
                 {% endif %}
 
                 <!-- Reports -->
-                {% if has_page('detailed_income') or has_page('net_amounts') or has_page('payment_records') or has_page('patients_number') or has_page('patient_region') or has_page('tests_number') or has_page('discount_report') or has_page('expenses_report') or has_page('remain_report') %}
+                {% if has_page('detailed_income') or has_page('net_amounts') or has_page('payment_records') or has_page('patients_number') or has_page('visits_number') or has_page('patient_region') or has_page('tests_number') or has_page('discount_report') or has_page('expenses_report') or has_page('remain_report') %}
                 <div class="mt-2">
                     <button onclick="toggleSubMenu('reportsMenu')" class="w-full flex items-center justify-between px-6 py-3 text-slate-300 hover:text-white hover:bg-slate-800 transition-all group">
                         <div class="flex items-center">
@@ -595,6 +595,11 @@
                         {% if has_page('tests_number') %}<li>
                             <a href="/reports/tests-number" class="sidebar-link flex items-center px-6 py-3 submenu-item transition-colors {% if request.url.path == '/reports/tests-number' %}active{% endif %}">
                                 Test Number
+                            </a>
+                        </li>{% endif %}
+                        {% if has_page('visits_number') %}<li>
+                            <a href="/reports/visits-number" class="sidebar-link flex items-center px-6 py-3 submenu-item transition-colors {% if request.url.path == '/reports/visits-number' %}active{% endif %}">
+                                Visits Number
                             </a>
                         </li>{% endif %}
                         {% if has_page('expenses_report') %}<li>
@@ -662,7 +667,7 @@
                 {% endif %}
 
                 <!-- Settings -->
-                {% if has_page('lab_info') or has_page('user_management') or has_page('activity_logs') %}
+                {% if has_page('lab_info') or has_page('user_management') or has_page('activity_logs') or (current_user and current_user.role == 'admin') %}
                 <div class="mt-2">
                     <button onclick="toggleSubMenu('settingsMenu')" class="w-full flex items-center justify-between px-6 py-3 text-slate-300 hover:text-white hover:bg-slate-800 transition-all group">
                         <div class="flex items-center">
@@ -685,6 +690,11 @@
                         {% if has_page('activity_logs') %}<li>
                             <a href="/activity-logs" class="sidebar-link flex items-center px-6 py-3 submenu-item transition-colors {% if request.url.path == '/activity-logs' %}active{% endif %}">
                                 Activity Logs
+                            </a>
+                        </li>{% endif %}
+                        {% if current_user and current_user.role == 'admin' %}<li>
+                            <a href="/discount-rules" class="sidebar-link flex items-center px-6 py-3 submenu-item transition-colors {% if request.url.path == '/discount-rules' %}active{% endif %}">
+                                Discount Rules
                             </a>
                         </li>{% endif %}
                     </ul>
@@ -721,6 +731,61 @@
                 </div>
                 
                 <div class="flex items-center space-x-4">
+                    <!-- AI Setup Agent Trigger (Static Topbar) -->
+                    {% if current_user %}
+                    <button
+                        id="ai-robot-fab"
+                        type="button"
+                        onclick="toggleAiAgentWidget()"
+                        aria-label="المساعد الذكي لإعداد المختبر"
+                        title="المساعد الذكي (AI) لإعداد المختبر"
+                        class="relative w-9 h-9 rounded-xl bg-slate-900 border border-cyan-500/40 hover:border-cyan-400 hover:shadow-[0_0_12px_rgba(0,242,254,0.45)] transition-all duration-200 focus:outline-none flex items-center justify-center cursor-pointer group"
+                    >
+                        <!-- Pending Plan Indicator Dot -->
+                        <span id="ai-pending-badge" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-slate-900 animate-ping"></span>
+                        <span id="ai-pending-badge-solid" class="hidden absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-slate-900"></span>
+
+                        <!-- Minimized Exact NexLab Login Robot Mascot SVG -->
+                        <div class="ai-robot-svg-wrap w-7 h-7 flex items-center justify-center pointer-events-none transition-transform group-hover:scale-110">
+                            <svg viewBox="0 0 300 350" class="w-6 h-6 drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+                                <defs>
+                                    <linearGradient id="ai-top-body-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#ffffff"/>
+                                        <stop offset="80%" stop-color="#e2e8f0"/>
+                                        <stop offset="100%" stop-color="#94a3b8"/>
+                                    </linearGradient>
+                                    <linearGradient id="ai-top-screen-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#1e293b"/>
+                                        <stop offset="100%" stop-color="#020617"/>
+                                    </linearGradient>
+                                    <linearGradient id="ai-top-cyan-glow" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#ffffff"/>
+                                        <stop offset="50%" stop-color="#80f8ff"/>
+                                        <stop offset="100%" stop-color="#00e5ff"/>
+                                    </linearGradient>
+                                </defs>
+                                <g>
+                                    <rect x="35" y="80" width="25" height="60" rx="12.5" fill="url(#ai-top-body-grad)"/>
+                                    <rect x="240" y="80" width="25" height="60" rx="12.5" fill="url(#ai-top-body-grad)"/>
+                                    <rect x="130" y="160" width="40" height="30" rx="5" fill="#64748b"/>
+                                    <path d="M 80 200 C 80 160, 220 160, 220 200 C 240 280, 200 330, 150 330 C 100 330, 60 280, 80 200 Z" fill="url(#ai-top-body-grad)"/>
+                                    <g>
+                                        <rect x="45" y="40" width="210" height="135" rx="60" fill="url(#ai-top-body-grad)"/>
+                                        <rect x="65" y="55" width="170" height="95" rx="35" fill="url(#ai-top-screen-grad)"/>
+                                        <path d="M 95 105 A 16 16 0 0 1 127 105 Z" fill="url(#ai-top-cyan-glow)"/>
+                                        <path d="M 173 105 A 16 16 0 0 1 205 105 Z" fill="url(#ai-top-cyan-glow)"/>
+                                        <path d="M 135 115 A 15 15 0 0 0 165 115 Z" fill="url(#ai-top-cyan-glow)"/>
+                                    </g>
+                                    <path d="M 65 205 Q 45 250 55 290" fill="none" stroke="url(#ai-top-body-grad)" stroke-width="26" stroke-linecap="round"/>
+                                    <path d="M 235 205 Q 255 250 245 290" fill="none" stroke="url(#ai-top-body-grad)" stroke-width="26" stroke-linecap="round"/>
+                                    <g transform="translate(55,290)"><circle r="16" fill="#cbd5e1"/></g>
+                                    <g transform="translate(245,290)"><circle r="16" fill="#cbd5e1"/></g>
+                                </g>
+                            </svg>
+                        </div>
+                    </button>
+                    {% endif %}
+
                     <!-- Chat Widget Toggle -->
                     {% if current_user %}
                     <button onclick="toggleChatWidget()" class="relative p-2 text-slate-500 hover:text-primary transition-colors focus:outline-none" title="Messages">
@@ -1038,6 +1103,7 @@
     
     {% if current_user %}
     {% include 'chat_widget.html' %}
+    {% include 'ai_agent_widget.html' %}
     {% endif %}
     
 </body>

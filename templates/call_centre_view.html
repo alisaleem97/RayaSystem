@@ -651,6 +651,7 @@ ${resultsText}`;
         btn.classList.add('opacity-75', 'cursor-not-allowed');
 
         try {
+            // Step 1: Fire the background task (returns immediately)
             const resp = await fetch(`/api/send-whatsapp/${visitId}`, { 
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -658,10 +659,23 @@ ${resultsText}`;
             });
             const data = await resp.json();
 
-            if (data.success) {
-                showModal('success', 'WhatsApp Sent', 'The patient result has been sent successfully.');
+            if (!data.success) {
+                showModal('error', 'WhatsApp Failed', 'Error: ' + (data.error || data.detail || 'Unknown error'));
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                return;
+            }
+
+            // Step 2: Poll for the real UltraMsg result
+            const pollResult = await pollWhatsAppStatus(visitId, btn);
+            
+            if (pollResult.status === 'sent') {
+                showModal('success', 'WhatsApp Sent', pollResult.message || 'The patient result has been sent successfully.', () => {
+                    window.location.href = '/call-centre';
+                });
             } else {
-                showModal('error', 'WhatsApp Failed', 'Error: ' + (data.error || 'Unknown error from API'));
+                showModal('error', 'WhatsApp Failed', pollResult.message || 'not send');
             }
         } catch (err) {
             console.error(err);
@@ -671,6 +685,44 @@ ${resultsText}`;
             btn.disabled = false;
             btn.classList.remove('opacity-75', 'cursor-not-allowed');
         }
+    }
+
+    function pollWhatsAppStatus(visitId, btn) {
+        return new Promise((resolve) => {
+            let attempts = 0;
+            const maxAttempts = 60; // 2 minutes max (60 × 2s)
+            const dots = ['Sending', 'Sending.', 'Sending..', 'Sending...'];
+            
+            const interval = setInterval(async () => {
+                attempts++;
+                // Animate the button text
+                btn.innerHTML = `<i class="fas fa-circle-notch fa-spin text-base"></i> ${dots[attempts % dots.length]}`;
+                
+                try {
+                    const resp = await fetch(`/api/whatsapp-status/${visitId}`);
+                    const data = await resp.json();
+                    
+                    if (data.status === 'sent' || data.status === 'failed') {
+                        clearInterval(interval);
+                        resolve(data);
+                    } else if (data.status === 'unknown' && attempts > 5) {
+                        // Only treat 'unknown' as failure after 10 seconds (5 polls)
+                        // to avoid race condition where bg task hasn't started yet
+                        clearInterval(interval);
+                        resolve({ status: 'failed', message: 'Status unknown. Please check the call centre list.' });
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(interval);
+                        resolve({ status: 'failed', message: 'Timed out waiting for WhatsApp confirmation.' });
+                    }
+                } catch (err) {
+                    console.error('Poll error:', err);
+                    if (attempts >= maxAttempts) {
+                        clearInterval(interval);
+                        resolve({ status: 'failed', message: 'Lost connection while waiting for confirmation.' });
+                    }
+                }
+            }, 2000);
+        });
     }
 
     window.onload = loadResults;

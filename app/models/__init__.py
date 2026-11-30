@@ -11,11 +11,12 @@ from app.models.patient import Patient, PatientVisit, Attachment
 from app.models.order import Order, Result, ResultDetail
 from app.models.formula import Formula, FormulaItem
 from app.models.package import Partner, Package, PackageTest
-from app.models.lab import LabInfo, PrintTemplate
-from app.models.finance import Payment, ExpenseType, Expense
+from app.models.lab import LabInfo, PrintTemplate, WhatsAppNotificationLog, WhatsAppQueue
+from app.models.finance import Payment, ExpenseType, Expense, DiscountRule
 from app.models.messaging import Chat, ChatMember, Message, MessageReceipt
 from app.models.inventory import Supply, Inventory, CalControl
 from app.models.hr import Employee, EmployeeAttachment
+from app.models.ai_agent import AIActionPlan
 
 __all__ = [
     "User", "UserPermission",
@@ -27,9 +28,10 @@ __all__ = [
     "Order", "Result", "ResultDetail",
     "Formula", "FormulaItem",
     "Partner", "Package", "PackageTest",
-    "LabInfo", "PrintTemplate",
-    "Payment", "ExpenseType", "Expense",
+    "LabInfo", "PrintTemplate", "WhatsAppNotificationLog", "WhatsAppQueue",
+    "Payment", "ExpenseType", "Expense", "DiscountRule",
     "Chat", "ChatMember", "Message", "MessageReceipt",
     "Supply", "Inventory", "CalControl",
     "Employee", "EmployeeAttachment",
+    "AIActionPlan",
 ]

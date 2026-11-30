@@ -60,10 +60,15 @@ def double_auth_page(patient_id: str, request: Request, session: Session = Depen
         if user:
             visit_user_name = user.full_name or user.username
 
-    # Fetch all visits for the "Previous Results" bar
+    # Fetch visits with double-authorized results for the "Previous Results" bar
     all_visits = session.exec(
         select(PatientVisit)
-        .where(PatientVisit.patient_id == patient.id)
+        .join(Order, Order.visit_id == PatientVisit.id)
+        .where(
+            PatientVisit.patient_id == patient.id,
+            Order.status == "double_authorized",
+        )
+        .distinct()
         .order_by(PatientVisit.visit_date.asc())
     ).all()
 

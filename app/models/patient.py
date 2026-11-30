@@ -41,6 +41,7 @@ class Patient(SQLModel, table=True):
     deleted_by: Optional[int] = Field(default=None, foreign_key="user.id")
     deleted_at: Optional[datetime] = None
     deleted_reason: Optional[str] = Field(default=None)
+    gdrive_folder_id: Optional[str] = Field(default=None)
 
     # Relationships
     visits: List["PatientVisit"] = Relationship(back_populates="patient", cascade_delete=True)
@@ -75,6 +76,7 @@ class PatientVisit(SQLModel, table=True):
     is_called: bool = Field(default=False)
     is_whatsapp_sent: bool = Field(default=False)
     is_printed: bool = Field(default=False)
+    gdrive_file_id: Optional[str] = Field(default=None)
 
     # Relationships
     patient: Optional["Patient"] = Relationship(back_populates="visits")

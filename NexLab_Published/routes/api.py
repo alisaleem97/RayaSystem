@@ -217,7 +217,7 @@ def get_patient_api(patient_id: str, session: Session = Depends(get_session)):
         tax_amount = visits[0].tax_amount if visits and visits[0].tax_amount else 0.0
         remaining_amount = visits[0].remaining_amount if visits else 0.0
         
-        total_amount = sum([float(order.final_price) if order.final_price else 0 for order in orders])
+        total_amount = sum([float(order.unit_price) if order.unit_price else 0 for order in orders])
         
         total_after_tax = total_amount - discount_amount + tax_amount
         

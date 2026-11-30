@@ -47,7 +47,7 @@
             </div>
             <div class="flex gap-3">
                 <a href="/patients" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">← Back</a>
-                {% if latest_visit %}
+                {% if latest_visit and has_button('patient_edit', 'delete_visit') %}
                 <button type="button" onclick="showDeleteVisitModal()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium">🗑️ Delete Visit</button>
                 {% endif %}
                 <button type="button" onclick="printReceipt('{{ patient.patient_id }}')" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium">📄 Print Receipt</button>
@@ -464,7 +464,7 @@
         <div class="px-6 py-5">
             <label class="block text-sm font-medium text-slate-700 mb-2">Removal Reason <span class="text-red-500">*</span></label>
             <textarea id="deleteTestReasonInput" rows="3" required
-                oninput="document.getElementById('deleteTestConfirmBtn').disabled = !this.value.trim();"
+                oninput="this.value = this.value.replace(/[^a-zA-Z\u0600-\u06FF\s]/g, ''); document.getElementById('deleteTestConfirmBtn').disabled = !this.value.trim();"
                 class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:outline-none resize-none"
                 placeholder="Please enter the reason..."></textarea>
             <p class="text-xs text-slate-500 mt-2">This reason will be recorded for audit purposes.</p>
@@ -502,7 +502,7 @@
             <form id="deleteVisitForm" method="POST" action="/patients/{{ patient.patient_id }}/delete-visit/{{ latest_visit.visit_id }}">
                 <label class="block text-sm font-medium text-slate-700 mb-2">Deletion Reason <span class="text-red-500">*</span></label>
                 <textarea id="deleteVisitReasonInput" name="deleted_reason" rows="3" required
-                    oninput="document.getElementById('deleteVisitConfirmBtn').disabled = !this.value.trim();"
+                    oninput="this.value = this.value.replace(/[^a-zA-Z\u0600-\u06FF\s]/g, ''); document.getElementById('deleteVisitConfirmBtn').disabled = !this.value.trim();"
                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:outline-none resize-none"
                     placeholder="Please enter the reason for deleting this visit..."></textarea>
                 <p class="text-xs text-slate-500 mt-2">This reason will be recorded for audit purposes.</p>
@@ -527,6 +527,7 @@
 <!-- Tom Select JS -->
 <script src="/static/vendor/tom-select/tom-select.complete.min.js"></script>
 <script>
+const hasRemovePermission = {% if has_button('patient_edit', 'remove') %}true{% else %}false{% endif %};
 // ============================================
 // ✅ COMPLETE JAVASCRIPT FOR PATIENT EDIT PAGE
 // ============================================
@@ -873,6 +874,12 @@ function executeRemove(index) {
     }
 }
 
+let discountRules = [];
+fetch('/api/discount-rules')
+    .then(res => res.json())
+    .then(data => discountRules = data)
+    .catch(err => console.error("Failed to load discount rules:", err));
+
 // Render selected items table
 function renderSelectedItems() {
     const tbody = document.getElementById('selectedItemsTable');
@@ -895,7 +902,7 @@ function renderSelectedItems() {
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${formatPrice(item.price)}</td>
             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                <button type="button" onclick="removeItem(${index})" class="text-red-600 hover:text-red-900">🗑️ Remove</button>
+                ${hasRemovePermission ? `<button type="button" onclick="removeItem(${index})" class="text-red-600 hover:text-red-900">🗑️ Remove</button>` : ''}
             </td>
         </tr>
     `).join('');
@@ -919,9 +926,25 @@ function toggleMoreInfo() {
 
 // Calculate discount from percentage
 function calculateDiscount() {
-    const percentage = parseFloat(document.getElementById('discount_percentage').value) || 0;
+    let percentage = parseFloat(document.getElementById('discount_percentage').value) || 0;
     const totalPrice = parseFloat(document.getElementById('total_price').value.replace(/,/g, '')) || 0;
-    const discountAmount = (totalPrice * percentage) / 100;
+    let discountAmount = (totalPrice * percentage) / 100;
+    
+    for (const rule of discountRules) {
+        if (totalPrice >= rule.min_total && totalPrice <= rule.max_total) {
+            if (discountAmount > rule.max_discount) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Discount Limit Exceeded',
+                    text: `The maximum discount allowed for this total is ${formatPrice(rule.max_discount)}.`
+                });
+                discountAmount = rule.max_discount;
+                percentage = totalPrice > 0 ? (discountAmount / totalPrice) * 100 : 0;
+                document.getElementById('discount_percentage').value = percentage;
+                break;
+            }
+        }
+    }
     
     document.getElementById('discount_amount_display').value = formatPrice(discountAmount);
     document.getElementById('discount_percentage_hidden').value = percentage;
@@ -931,8 +954,24 @@ function calculateDiscount() {
 
 // Calculate discount from amount
 function calculateDiscountFromAmount() {
-    const amount = parseFloat(document.getElementById('discount_amount_display').value.replace(/,/g, '')) || 0;
+    let amount = parseFloat(document.getElementById('discount_amount_display').value.replace(/,/g, '')) || 0;
     const totalPrice = parseFloat(document.getElementById('total_price').value.replace(/,/g, '')) || 0;
+    
+    for (const rule of discountRules) {
+        if (totalPrice >= rule.min_total && totalPrice <= rule.max_total) {
+            if (amount > rule.max_discount) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Discount Limit Exceeded',
+                    text: `The maximum discount allowed for this total is ${formatPrice(rule.max_discount)}.`
+                });
+                amount = rule.max_discount;
+                document.getElementById('discount_amount_display').value = formatPrice(amount);
+                break;
+            }
+        }
+    }
+    
     const percentage = totalPrice > 0 ? (amount / totalPrice) * 100 : 0;
     
     document.getElementById('discount_percentage').value = percentage;
@@ -1161,12 +1200,16 @@ function closeDeleteVisitModal() {
 
 // Print Receipt Function - Opens proper receipt page
 async function printReceipt(patientId) {
-    window.open('/print-receipt/' + patientId, '_blank');
+    const visitId = '{{ latest_visit.visit_id if latest_visit else "" }}';
+    const url = '/print-receipt/' + patientId + (visitId ? '?visit_id=' + encodeURIComponent(visitId) : '');
+    window.open(url, '_blank');
 }
 
 // Print Barcode Function - Opens proper barcode page
 async function printBarcode(patientId) {
-    window.open('/print-barcode/' + patientId, '_blank');
+    const visitId = '{{ latest_visit.visit_id if latest_visit else "" }}';
+    const url = '/print-barcode/' + patientId + (visitId ? '?visit_id=' + encodeURIComponent(visitId) : '');
+    window.open(url, '_blank');
 }
 
 // Form submission validation

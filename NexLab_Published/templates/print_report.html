@@ -104,6 +104,8 @@
         const visit = {{ visit | default ({}) | tojson | safe }};
         const labInfo = {{ lab_info | default ({}) | tojson | safe }};
         const barcodeData = "{{ barcode_data | default('') }}";
+        const gdriveQrBase64 = "{{ gdrive_qr_base64 | default('') }}";
+        const gdriveFolderUrl = "{{ gdrive_folder_url | default('') }}";
         let testResults = {{ results | default ([]) | tojson | safe }};
 
         let designElements = [];
@@ -116,7 +118,12 @@
 
             // Handle cases where the database double-nested the JSON string
             if (parsed.elements && typeof parsed.elements === 'string') {
-                parsed = JSON.parse(parsed.elements);
+                let inner = JSON.parse(parsed.elements);
+                if (Array.isArray(inner)) {
+                    parsed.elements = inner;
+                } else {
+                    parsed = inner;
+                }
             }
 
             designElements = parsed.elements || [];
@@ -171,75 +178,180 @@
             const container = document.getElementById('pagesContainer');
             container.innerHTML = '';
             
-            // Group the tests based on print_separately
-            let groups = [];
-            let currentGroup = [];
-            let isSeparateGroup = false;
-
+            // Group the tests by department (each department starts on a new page)
+            // and keep tests with print_separately on their own separate page.
+            const testUnits = [];
             testResults.forEach(row => {
                 if (row.type === 'parent' || row.type === 'standalone') {
-                    if (row.print_separately) {
-                        if (currentGroup.length > 0) {
-                            groups.push(currentGroup);
-                            currentGroup = [];
-                        }
-                        groups.push([row]);
-                        isSeparateGroup = true;
-                    } else {
-                        if (isSeparateGroup) {
-                            isSeparateGroup = false;
-                        }
-                        currentGroup.push(row);
-                    }
+                    const deptKey = (row.department_id !== undefined && row.department_id !== null)
+                        ? String(row.department_id)
+                        : (row.department_name || 'default');
+                    testUnits.push({
+                        deptKey: deptKey,
+                        printSeparately: !!row.print_separately,
+                        rows: [row]
+                    });
                 } else if (row.type === 'child') {
-                    if (isSeparateGroup) {
-                        groups[groups.length - 1].push(row);
+                    if (testUnits.length > 0) {
+                        testUnits[testUnits.length - 1].rows.push(row);
                     } else {
-                        currentGroup.push(row);
+                        const deptKey = (row.department_id !== undefined && row.department_id !== null)
+                            ? String(row.department_id)
+                            : (row.department_name || 'default');
+                        testUnits.push({
+                            deptKey: deptKey,
+                            printSeparately: false,
+                            rows: [row]
+                        });
                     }
                 }
             });
-            if (currentGroup.length > 0) groups.push(currentGroup);
+
+            const deptMap = new Map();
+            testUnits.forEach(unit => {
+                if (!deptMap.has(unit.deptKey)) {
+                    deptMap.set(unit.deptKey, { normalRows: [], separateGroups: [] });
+                }
+                const deptEntry = deptMap.get(unit.deptKey);
+                if (unit.printSeparately) {
+                    deptEntry.separateGroups.push(unit.rows);
+                } else {
+                    deptEntry.normalRows.push(...unit.rows);
+                }
+            });
+
+            let groups = [];
+            deptMap.forEach(deptEntry => {
+                if (deptEntry.normalRows.length > 0) {
+                    groups.push(deptEntry.normalRows);
+                }
+                deptEntry.separateGroups.forEach(sepRows => {
+                    groups.push(sepRows);
+                });
+            });
             
             if (groups.length === 0) {
                 // If there are no results, still render one blank template page
                 groups = [[]];
             }
 
-            groups.forEach((groupResults) => {
+            // --- SMART DOM-BASED PAGINATION LOGIC ---
+            let pHeightPx = 1122; // default 297mm in px
+            if (paperHeight.includes('mm')) {
+                pHeightPx = parseFloat(paperHeight) * 3.779527;
+            } else if (paperHeight.includes('px')) {
+                pHeightPx = parseFloat(paperHeight);
+            } else if (paperHeight.includes('in')) {
+                pHeightPx = parseFloat(paperHeight) * 96;
+            }
+
+            const tblEl = designElements.find(e => e.type === 'result_table');
+            let tblY = tblEl ? (Number(tblEl.y) || 0) : 0;
+            let footerStartY = pHeightPx;
+            
+            if (tblEl) {
+                designElements.forEach(e => {
+                    let ey = Number(e.y) || 0;
+                    if (e.type !== 'result_table' && ey > tblY + 30) {
+                        if (ey < footerStartY) footerStartY = ey;
+                    }
+                });
+            }
+            
+            let MAX_TABLE_HEIGHT = footerStartY - tblY - 10; // 10px safety
+            if (MAX_TABLE_HEIGHT < 100) MAX_TABLE_HEIGHT = 600; // safe fallback
+
+            function createNewPage() {
                 const canvas = document.createElement('div');
                 canvas.className = `report-canvas`;
                 canvas.style.width = paperWidth;
                 canvas.style.minHeight = paperHeight;
+                canvas.style.position = 'relative';
                 
                 designElements.forEach(el => {
+                    if (el.type === 'result_table') return; // Skip table, it's dynamic
+                    
                     const div = document.createElement('div');
                     div.className = 'design-element';
-
                     div.style.left = el.x + 'px';
                     div.style.top = el.y + 'px';
                     div.style.width = el.width + 'px';
-                    
-                    if (el.type === 'result_table') {
-                        div.style.height = 'auto';
-                        div.style.overflow = 'visible';
-                    } else {
-                        div.style.height = el.height + 'px';
-                    }
-                    
+                    div.style.height = el.height + 'px';
                     div.style.fontSize = el.fontSize + 'px';
                     div.style.fontWeight = el.fontWeight || 'normal';
                     div.style.fontFamily = el.fontFamily || "'FormaDJRArabic', sans-serif";
                     div.style.textAlign = el.align || 'left';
                     div.style.color = el.color || '#0f172a';
+                    div.style.backgroundColor = el.bgColor && el.bgColor !== 'transparent' && !el.type.startsWith('shape_') ? el.bgColor : 'transparent';
                     div.style.zIndex = el.zIndex || 10;
                     div.style.opacity = el.opacity || 1.0;
 
-                    div.innerHTML = `<div style="width:100%; height:100%;">${getElementHtml(el, groupResults)}</div>`;
+                    div.innerHTML = `<div style="width:100%; height:100%;">${getElementHtml(el, [])}</div>`;
                     canvas.appendChild(div);
                 });
                 
                 container.appendChild(canvas);
+                return canvas;
+            }
+
+            function createTableContainer(canvas) {
+                let div = document.createElement('div');
+                div.className = 'design-element';
+                div.style.left = tblEl.x + 'px';
+                div.style.top = tblEl.y + 'px';
+                div.style.width = tblEl.width + 'px';
+                div.style.height = 'auto'; // Let it grow
+                div.style.overflow = 'visible';
+                div.style.fontSize = tblEl.fontSize + 'px';
+                div.style.fontWeight = tblEl.fontWeight || 'normal';
+                div.style.fontFamily = tblEl.fontFamily || "'FormaDJRArabic', sans-serif";
+                div.style.textAlign = tblEl.align || 'left';
+                div.style.color = tblEl.color || '#0f172a';
+                div.style.backgroundColor = tblEl.bgColor && tblEl.bgColor !== 'transparent' ? tblEl.bgColor : 'transparent';
+                div.style.zIndex = tblEl.zIndex || 10;
+                div.style.opacity = tblEl.opacity || 1.0;
+                canvas.appendChild(div);
+                return div;
+            }
+
+            groups.forEach((groupRows) => {
+                let canvas = createNewPage();
+                
+                if (!tblEl) return;
+                
+                let tableDiv = createTableContainer(canvas);
+                let currentChunk = [];
+                let rowIdx = 0;
+                let lastParent = null;
+
+                while (rowIdx < groupRows.length) {
+                    let row = groupRows[rowIdx];
+                    if (row.type === 'parent') lastParent = row;
+                    
+                    currentChunk.push(row);
+                    tableDiv.innerHTML = `<div style="width:100%; height:100%;">${getElementHtml(tblEl, currentChunk)}</div>`;
+                    
+                    if (tableDiv.offsetHeight > MAX_TABLE_HEIGHT && currentChunk.length > 1) {
+                        // Table grew too large, revert the last addition
+                        currentChunk.pop();
+                        tableDiv.innerHTML = `<div style="width:100%; height:100%;">${getElementHtml(tblEl, currentChunk)}</div>`;
+                        
+                        // Break to a new page
+                        canvas = createNewPage();
+                        tableDiv = createTableContainer(canvas);
+                        currentChunk = [];
+                        
+                        // Carry over parent title if applicable
+                        if (row.type === 'child' && lastParent) {
+                            let pClone = Object.assign({}, lastParent);
+                            pClone.test_name = pClone.test_name + " (Cont.)";
+                            currentChunk.push(pClone);
+                        }
+                        // rowIdx is NOT incremented, so the exact same row will be pushed next iteration!
+                    } else {
+                        rowIdx++;
+                    }
+                }
             });
             console.log("Drawing complete!");
         }
@@ -274,7 +386,10 @@
 
             if (['lab_logo', 'lab_stamp_1', 'lab_stamp_2', 'lab_signature_1', 'lab_signature_2', 'lab_image_1', 'lab_image_2', 'lab_qr_1', 'lab_qr_2'].includes(el.type)) {
                 const imgVal = labInfo[el.type];
-                if (imgVal) return `<img src="/uploads/${imgVal}" style="width:100%; height:100%; object-fit:contain;">`;
+                if (imgVal) {
+                    const src = imgVal.startsWith('data:') ? imgVal : `/uploads/${imgVal}`;
+                    return `<img src="${src}" style="width:100%; height:100%; object-fit:contain;">`;
+                }
                 return '';
             }
 
@@ -286,14 +401,29 @@
             }
 
             if (el.type === 'shape_line') return `<div style="width:100%; height:100%; background-color:${el.color || el.borderColor || '#334155'};"></div>`;
+            if (el.type === 'shape_box') return `<div style="width:100%; height:100%; border:${el.borderWidth || 2}px solid ${el.color || el.borderColor || '#334155'}; background:${el.bgColor || 'transparent'};"></div>`;
+            if (el.type === 'shape_circle') return `<div style="width:100%; height:100%; border:${el.borderWidth || 2}px solid ${el.color || el.borderColor || '#334155'}; border-radius:50%; background:${el.bgColor || 'transparent'};"></div>`;
             if (el.type === 'custom_text') return el.content || '';
 
             if (el.type === 'watermark') {
-                if (el.image) return `<div style="width:100%; height:100%; background-image:url('/uploads/${el.image}'); background-size:contain; background-repeat:no-repeat; background-position:center;"></div>`;
+                if (el.image) {
+                    const src = el.image.startsWith('data:') ? el.image : `/uploads/${el.image}`;
+                    return `<div style="width:100%; height:100%; background-image:url('${src}'); background-size:contain; background-repeat:no-repeat; background-position:center;"></div>`;
+                }
                 return '';
             }
 
             if (el.type === 'result_table') return buildResultTable(el, groupResults);
+
+            if (el.type === 'gdrive_qr') {
+                if (gdriveQrBase64) {
+                    return `<div class="w-full h-full flex flex-col items-center justify-center">
+                                <img src="data:image/png;base64,${gdriveQrBase64}" style="max-width:100%; max-height:90%; object-fit:contain; display:block;">
+                                ${el.showLabel !== false ? '<span style="font-size:8px; margin-top:2px; display:block; text-align:center; opacity:0.7;">Scan for Results</span>' : ''}
+                            </div>`;
+                }
+                return '';
+            }
 
             return '';
         }
@@ -426,18 +556,6 @@
                                 val = row.result_value || '-';
                                 if (row.flag && row.flag.trim().toUpperCase() !== 'N' && row.flag.trim().toUpperCase() !== 'NORMAL') {
                                     styleAdd += 'font-weight: bold; color: #dc2626; ';
-                                    const f = row.flag.trim().toUpperCase();
-                                    if (f.includes('PANIC') || f === 'P' || f === 'PP') {
-                                        styleAdd += 'background-color: #fee2e2 !important; ';
-                                    } else if (f.includes('HIGH') || f === 'H' || f === 'HH') {
-                                        styleAdd += 'background-color: #fef3c7 !important; ';
-                                    } else if (f.includes('LOW') || f === 'L' || f === 'LL') {
-                                        styleAdd += 'background-color: #dbeafe !important; ';
-                                    } else {
-                                        styleAdd += 'background-color: #ffffff !important; ';
-                                    }
-                                } else {
-                                    styleAdd += 'background-color: #ffffff !important; ';
                                 }
                             } else if (c === 'flag') { val = row.flag || ''; }
                             else if (c === 'range') { val = row.range || ''; }
@@ -463,6 +581,70 @@
         if (testResults.length === 0 && patient && patient.patient_id) {
             fetchResultsAndRender();
         }
+
+        // --- GOOGLE DRIVE UPLOAD ---
+        // After printing, capture the page as PDF and upload to Drive
+        async function uploadToDrive() {
+            if (!gdriveFolderUrl || !patient.patient_id || !visit || !visit.visit_id) return;
+            
+            try {
+                // Use the browser's print-to-PDF via a hidden canvas approach
+                // We capture the rendered HTML and send it to the server for PDF generation
+                const container = document.getElementById('pagesContainer');
+                if (!container) return;
+
+                // Collect all page canvases' HTML
+                const pages = container.querySelectorAll('.report-canvas');
+                let fullHtml = `<!DOCTYPE html><html><head>
+                    <meta charset="UTF-8">
+                    <base href="${window.location.origin}/">
+                    <link href="/static/vendor/fonts/fonts.css" rel="stylesheet">
+                    <link href="/static/tailwind.min.css" rel="stylesheet">
+                    <style>
+                        @font-face { font-family: 'FormaDJRArabic'; src: url('/uploads/alfont_com_FormaDJRArabicDeck-Bold-Testing.otf') format('opentype'); }
+                        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+                        body { margin: 0; padding: 0; font-family: 'FormaDJRArabic', 'Inter', sans-serif; }
+                        .design-element { position: absolute; word-wrap: break-word; overflow: hidden; min-width: 20px; min-height: 10px; }
+                        @page { size: ${paperWidth} ${paperHeight}; margin: 0; }
+                        .report-canvas { page-break-after: always; position: relative; overflow: visible; }
+                    </style>
+                </head><body>`;
+                
+                pages.forEach(page => {
+                    fullHtml += `<div class="report-canvas" style="width:${paperWidth}; min-height:${paperHeight}; position:relative;">`;
+                    fullHtml += page.innerHTML;
+                    fullHtml += '</div>';
+                });
+                fullHtml += '</body></html>';
+                
+                // Send the HTML to server for PDF conversion and Drive upload
+                const response = await fetch('/api/generate-and-upload-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        patient_id: patient.patient_id,
+                        visit_id: visit.visit_id,
+                        html_content: fullHtml
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    console.log('✅ PDF uploaded to Google Drive successfully');
+                } else {
+                    console.warn('⚠️ Drive upload:', result.error || result.message);
+                }
+            } catch (e) {
+                console.error('Failed to upload to Drive:', e);
+            }
+        }
+
+        // Override handlePrint to also trigger Drive upload
+        const _originalHandlePrint = handlePrint;
+        handlePrint = async function() {
+            await _originalHandlePrint();
+            // Upload to Drive after printing (non-blocking)
+            uploadToDrive();
+        };
     </script>
 </body>
 

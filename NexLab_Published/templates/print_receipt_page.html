@@ -170,6 +170,8 @@
         const page = document.getElementById('receiptPage');
         if (!page) return;
 
+        const renderedElements = [];
+
         elements.forEach(function(el) {
             var div = document.createElement('div');
             div.className = 'receipt-element';
@@ -310,15 +312,20 @@
 
                 // Test List with Prices
                 case 'test_list_with_price':
+                    div.style.height = 'auto';
+                    div.style.minHeight = el.height + 'px';
+                    div.style.overflow = 'visible';
                     if (orders.length > 0) {
-                        // Group by package
+                        // Group by package (using pre-discount unit_price so listed prices sum to Total)
                         var grouped = {};
                         orders.forEach(function(o) {
-                            var key = o.package_name ? ('pkg_' + o.package_name) : ('test_' + o.test_id);
+                            var pkgName = o.package_name ? o.package_name.trim() : '';
+                            var key = pkgName ? ('pkg_' + pkgName) : ('test_' + o.test_id);
                             if (!grouped[key]) {
-                                grouped[key] = { name: o.package_name || o.test_short_name || o.test_name, price: 0, isPackage: !!o.package_name };
+                                grouped[key] = { name: pkgName || o.test_short_name || o.test_name, price: 0, isPackage: !!pkgName };
                             }
-                            grouped[key].price += (o.final_price || o.unit_price || 0);
+                            var itemPrice = (o.unit_price !== undefined && o.unit_price !== null) ? parseFloat(o.unit_price) : (parseFloat(o.final_price) || 0);
+                            grouped[key].price += itemPrice;
                         });
                         var testsHtml = '';
                         Object.keys(grouped).forEach(function(key) {
@@ -421,7 +428,38 @@
 
             div.innerHTML = content;
             page.appendChild(div);
+            renderedElements.push({ el: el, div: div });
         });
+
+        // Dynamically shift elements below test_list_with_price if test list overflows its configured height
+        renderedElements.forEach(function(item) {
+            if (item.el.type === 'test_list_with_price' && item.div.style.display !== 'none') {
+                var actualHeight = item.div.offsetHeight;
+                var configuredHeight = item.el.height || 0;
+                if (actualHeight > configuredHeight) {
+                    var extraHeight = actualHeight - configuredHeight;
+                    var thresholdY = (item.el.y || 0) + configuredHeight - 5;
+                    renderedElements.forEach(function(other) {
+                        if (other !== item && (other.el.y || 0) >= thresholdY) {
+                            var currentTop = parseFloat(other.div.style.top) || other.el.y || 0;
+                            other.div.style.top = (currentTop + extraHeight) + 'px';
+                        }
+                    });
+                }
+            }
+        });
+
+        // Expand receipt page min-height to fit all elements
+        var maxBottom = 0;
+        renderedElements.forEach(function(item) {
+            if (item.div.style.display !== 'none') {
+                var bottom = (parseFloat(item.div.style.top) || 0) + item.div.offsetHeight;
+                if (bottom > maxBottom) maxBottom = bottom;
+            }
+        });
+        if (maxBottom > 0) {
+            page.style.minHeight = (maxBottom + 16) + 'px';
+        }
     })();
     </script>
 </body>

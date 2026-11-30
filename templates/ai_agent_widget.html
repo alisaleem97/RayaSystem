@@ -1,0 +1,760 @@
+<!-- templates/ai_agent_widget.html -->
+<!-- Floating NexLab AI System Management & Data Query Agent -->
+
+<style>
+    @keyframes aiRobotFloat {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-4px); }
+    }
+    @keyframes aiAuraPulse {
+        0%, 100% { box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.7), 0 0 16px rgba(0, 242, 254, 0.35); }
+        50% { box-shadow: 0 14px 28px -5px rgba(15, 23, 42, 0.8), 0 0 26px rgba(0, 242, 254, 0.65); }
+    }
+    #ai-robot-fab {
+        background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1121 85%);
+        border: 2px solid rgba(0, 242, 254, 0.45);
+        animation: aiAuraPulse 3s ease-in-out infinite;
+    }
+    #ai-robot-fab:hover {
+        border-color: #00f2fe;
+        transform: scale(1.07) translateY(-2px);
+    }
+    #ai-robot-fab .ai-robot-svg-wrap {
+        animation: aiRobotFloat 3.2s ease-in-out infinite;
+    }
+    #ai-agent-messages::-webkit-scrollbar {
+        width: 6px;
+    }
+    #ai-agent-messages::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    #ai-agent-messages::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 9999px;
+    }
+    .ai-typing-dot {
+        width: 7px;
+        height: 7px;
+        background: #06b6d4;
+        border-radius: 9999px;
+        display: inline-block;
+        animation: aiDotBounce 1.2s infinite ease-in-out both;
+    }
+    .ai-typing-dot:nth-child(1) { animation-delay: -0.24s; }
+    .ai-typing-dot:nth-child(2) { animation-delay: -0.12s; }
+    @keyframes aiDotBounce {
+        0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; }
+        40% { transform: scale(1); opacity: 1; }
+    }
+</style>
+
+<!-- AI Agent Chat & Confirmation Panel (Anchored below Topbar Header) -->
+<div
+    id="ai-agent-panel"
+    dir="rtl"
+    class="bg-white rounded-2xl shadow-2xl border border-slate-200 hidden flex-col overflow-hidden transition-all duration-200 origin-top-right"
+    style="position: fixed; top: 72px; right: 20px; z-index: 99999; width: min(490px, calc(100vw - 2rem)); height: min(660px, calc(100vh - 88px)); max-height: calc(100vh - 88px); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);"
+>
+    <!-- Header -->
+    <div class="px-4 py-3 bg-gradient-to-l from-slate-900 via-slate-800 to-slate-900 text-white flex items-center justify-between border-b border-cyan-500/25 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-950/80 border border-cyan-400/40 flex items-center justify-center p-1 shadow-inner">
+                <svg viewBox="0 0 300 350" class="w-8 h-8">
+                    <rect x="35" y="80" width="25" height="60" rx="12.5" fill="#e2e8f0"/>
+                    <rect x="240" y="80" width="25" height="60" rx="12.5" fill="#e2e8f0"/>
+                    <rect x="130" y="160" width="40" height="30" rx="5" fill="#64748b"/>
+                    <path d="M 80 200 C 80 160, 220 160, 220 200 C 240 280, 200 330, 150 330 C 100 330, 60 280, 80 200 Z" fill="#e2e8f0"/>
+                    <rect x="45" y="40" width="210" height="135" rx="60" fill="#f8fafc"/>
+                    <rect x="65" y="55" width="170" height="95" rx="35" fill="#0f172a"/>
+                    <path d="M 95 105 A 16 16 0 0 1 127 105 Z" fill="#22d3ee"/>
+                    <path d="M 173 105 A 16 16 0 0 1 205 105 Z" fill="#22d3ee"/>
+                    <path d="M 135 115 A 15 15 0 0 0 165 115 Z" fill="#22d3ee"/>
+                </svg>
+            </div>
+            <div>
+                <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                    مساعد NexLab الذكي الشامل
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 font-semibold">AI</span>
+                </h3>
+                <p class="text-[11px] text-slate-300">استعلام عن كل بيانات النظام + إضافة وتعديل الإعدادات</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-1">
+            <button
+                type="button"
+                onclick="resetAiAgentConversation()"
+                title="محادثة جديدة"
+                class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors text-xs"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+            </button>
+            <button
+                type="button"
+                onclick="toggleAiAgentWidget()"
+                title="إغلاق"
+                class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Messages & Preview Area -->
+    <div id="ai-agent-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 text-right">
+        <!-- Populated dynamically by JS -->
+    </div>
+
+    <!-- Admin API Key Recovery Box (Shown only when key is missing/invalid and user is Admin) -->
+    <div id="ai-api-key-box" class="hidden px-4 py-3 bg-amber-50 border-t border-amber-200 shrink-0">
+        <p class="text-xs font-bold text-amber-900 mb-1.5">إعداد مفتاح Gemini API (للمدير فقط):</p>
+        <div class="flex gap-2">
+            <input
+                type="password"
+                id="ai-new-api-key-input"
+                dir="ltr"
+                placeholder="AIzaSy..."
+                onkeydown="if(event.key === 'Enter'){ event.preventDefault(); saveAiAgentApiKey(); }"
+                class="flex-1 px-3 py-1.5 text-xs bg-white border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono"
+            >
+            <button
+                type="button"
+                id="ai-save-key-btn"
+                onclick="saveAiAgentApiKey()"
+                class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer shadow-sm"
+            >
+                حفظ المفتاح
+            </button>
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="p-3 bg-white border-t border-slate-200 shrink-0">
+        <div class="flex items-end gap-2">
+            <textarea
+                id="ai-agent-input"
+                rows="2"
+                placeholder="اسأل عن أي بيانات (شكد دخل اليوم؟ منو المرضى؟) أو اطلب إضافة وتعديل..."
+                onkeydown="handleAiInputKeydown(event)"
+                class="flex-1 resize-none rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 focus:outline-none leading-relaxed"
+            ></textarea>
+            <button
+                id="ai-agent-send-btn"
+                type="button"
+                onclick="sendAiAgentMessage()"
+                class="h-11 px-4 rounded-xl bg-gradient-to-l from-indigo-600 to-cyan-600 hover:from-indigo-700 hover:to-cyan-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+            >
+                <span>إرسال</span>
+                <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
+                </svg>
+            </button>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-1.5 text-center">
+            الاستعلامات تعرض البيانات فوراً • عمليات الإضافة والتعديل تتطلب ضغطك على «تأكيد وتنفيذ»
+        </p>
+    </div>
+</div>
+
+<script>
+(function() {
+    const STORAGE_KEY = 'nexlab_ai_setup_chat_v2';
+    let isAiOpen = false;
+    let isAiBusy = false;
+    let state = {
+        interactionId: null,
+        items: []
+    };
+
+    function loadState() {
+        try {
+            const raw = sessionStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.items)) {
+                    state = parsed;
+                }
+            }
+        } catch (e) {
+            state = { interactionId: null, items: [] };
+        }
+    }
+
+    function saveState() {
+        try {
+            if (state.items.length > 40) {
+                state.items = state.items.slice(-40);
+            }
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatRichText(str) {
+        let escaped = escapeHtml(str);
+        // Bold **text**
+        escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-slate-900">$1</strong>');
+        // Inline code `text`
+        escaped = escaped.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono text-[11px]">$1</code>');
+        return escaped;
+    }
+
+    function updatePendingBadge() {
+        const hasPending = state.items.some(it => it.type === 'plan' && it.status === 'pending');
+        const b1 = document.getElementById('ai-pending-badge');
+        const b2 = document.getElementById('ai-pending-badge-solid');
+        if (b1 && b2) {
+            b1.classList.toggle('hidden', !hasPending);
+            b2.classList.toggle('hidden', !hasPending);
+        }
+    }
+
+    function buildWelcomeHtml() {
+        const dataQueries = [
+            { label: '📊 ملخص النظام', prompt: 'ملخص واحصائيات النظام' },
+            { label: '💰 التقرير المالي', prompt: 'شكد دخل اليوم والتقرير المالي؟' },
+            { label: '👥 المرضى والزيارات', prompt: 'منو المرضى المسجلين اليوم؟' },
+            { label: '💳 الديون المتبقية', prompt: 'شنو الديون والمبالغ المتبقية؟' },
+            { label: '⏳ حالة الفحوصات', prompt: 'شنو حالة الفحوصات والنتائج المعلقة؟' },
+            { label: '📦 المخزن والاكسباير', prompt: 'شنو مواد المخزن والاكسباير؟' },
+            { label: '👨‍⚕️ الموظفين والرواتب', prompt: 'منو الموظفين وشكد رواتبهم؟' },
+            { label: '🧪 دليل التحاليل', prompt: 'كم تحليل بالنظام وشنو الاقسام؟' }
+        ];
+
+        const setupExamples = [
+            'ضيف تحليل Ferritin بقسم الهرمونات سعره 20 الف',
+            'ضيف جهاز جديد اسمه Mindray BS-240',
+            'خلي نوع نتيجة تحليل CRP اختيارات Positive و Negative',
+            'ضيف رينج لتحليل Glucose من 70 الى 110 mg/dL',
+            'ضيف باكج جديد اسمه الفحص الشامل سعره 50 الف',
+            'سجل صرفية كهرباء بمبلغ 25 الف'
+        ];
+
+        const queryChips = dataQueries.map(q => `
+            <button type="button" onclick="runAiQuickPrompt(${JSON.stringify(q.prompt).replace(/"/g, '&quot;')})"
+                class="text-right text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 border border-indigo-200/80 transition-colors cursor-pointer">
+                ${escapeHtml(q.label)}
+            </button>
+        `).join('');
+
+        const setupChips = setupExamples.map(ex => `
+            <button type="button" onclick="fillAiExample(${JSON.stringify(ex).replace(/"/g, '&quot;')})"
+                class="text-right text-xs px-3 py-1.5 rounded-lg bg-white hover:bg-cyan-50 text-slate-700 hover:text-cyan-800 border border-slate-200 hover:border-cyan-300 transition-colors shadow-2xs cursor-pointer">
+                ⚙️ ${escapeHtml(ex)}
+            </button>
+        `).join('');
+
+        return `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs space-y-3">
+                <div class="flex items-center gap-2 text-slate-800 font-bold text-sm">
+                    <span>هلا بيك! أني مساعدك الذكي الشامل لإدارة المختبر 👋</span>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    اسألني باللهجة العراقية عن <strong>أي بيانات أو تقارير بالنظام</strong> (المرضى، الدخل، الديون، النتائج، المخزن، المصاريف، الموظفين، التحاليل)، أو اطلب <strong>إضافة وتعديل</strong> أي إعدادات مع معاينة وتأكيد.
+                </p>
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-bold text-indigo-700 block">📊 استعلامات فورية عن بيانات النظام (اضغط للعرض):</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        ${queryChips}
+                    </div>
+                </div>
+                <div class="pt-1 flex flex-col gap-1.5">
+                    <span class="text-[11px] font-bold text-slate-500">⚙️ أمثلة إدارة وإعداد النظام (اضغط للتجربة):</span>
+                    ${setupChips}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPreviewCardsHtml(previewCards) {
+        return (previewCards || []).map(card => {
+            let badgeCls = 'bg-amber-100 text-amber-800 border-amber-200';
+            if (card.mode === 'create') {
+                badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            } else if (card.mode === 'info') {
+                badgeCls = 'bg-indigo-100 text-indigo-800 border-indigo-200';
+            }
+
+            const fieldsHtml = (card.fields || []).map(f => {
+                if (card.mode === 'update' && f.old !== undefined) {
+                    return `
+                        <div class="py-1.5 border-b border-slate-100 last:border-0 text-xs">
+                            <div class="text-slate-500 font-medium mb-0.5">${escapeHtml(f.label)}:</div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-red-700 line-through">${escapeHtml(f.old)}</span>
+                                <span class="text-slate-400 font-bold">←</span>
+                                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">${escapeHtml(f.value)}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+                const naBadge = f.is_na
+                    ? `<span class="mr-1 px-1.5 py-0.5 text-[10px] rounded bg-slate-200 text-slate-700 font-mono">تلقائي</span>`
+                    : '';
+                const valStr = String(f.value || '');
+                const isMultiDetail = valStr.length > 28 || valStr.includes('|') || String(f.label || '').length > 26;
+                if (isMultiDetail) {
+                    return `
+                        <div class="py-2 border-b border-slate-100 last:border-0 text-xs text-right space-y-1" dir="rtl">
+                            <div class="text-slate-700 font-bold">${escapeHtml(f.label)}</div>
+                            <div class="font-medium text-slate-600 bg-slate-50/80 px-2.5 py-1 rounded-lg border border-slate-100 leading-relaxed break-words">${escapeHtml(f.value)} ${naBadge}</div>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="py-1.5 border-b border-slate-100 last:border-0 flex items-center justify-between gap-2 text-xs" dir="rtl">
+                        <span class="text-slate-500 shrink-0 font-medium">${escapeHtml(f.label)}:</span>
+                        <span class="font-bold text-slate-800 text-left break-words">${escapeHtml(f.value)} ${naBadge}</span>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">
+                            ${escapeHtml(card.badge_ar)}
+                        </span>
+                        <span class="text-xs font-bold text-slate-800 truncate" dir="auto">${escapeHtml(card.title)}</span>
+                    </div>
+                    <div class="bg-white rounded-lg px-3 py-1.5 border border-slate-100">
+                        ${fieldsHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderPlanCard(item, idx) {
+        const cardsHtml = renderPreviewCardsHtml(item.previewCards);
+
+        const warningsHtml = (item.warnings && item.warnings.length)
+            ? `<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-1">
+                ${item.warnings.map(w => `<div>⚠️ ${escapeHtml(w)}</div>`).join('')}
+               </div>`
+            : '';
+
+        let footerHtml = '';
+        if (item.status === 'pending') {
+            footerHtml = `
+                <div class="pt-2 flex gap-2">
+                    <button
+                        type="button"
+                        onclick="confirmAiPlan(${item.planId}, ${idx})"
+                        ${isAiBusy ? 'disabled' : ''}
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        تأكيد وتنفيذ
+                    </button>
+                    <button
+                        type="button"
+                        onclick="cancelAiPlan(${item.planId}, ${idx})"
+                        ${isAiBusy ? 'disabled' : ''}
+                        class="py-2.5 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                        إلغاء
+                    </button>
+                </div>
+            `;
+        } else if (item.status === 'confirmed') {
+            const sumList = (item.summaries || []).map(s => `<li>✓ ${escapeHtml(s)}</li>`).join('');
+            footerHtml = `
+                <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-2">
+                    <div class="font-bold">تم التطبيق بنجاح في النظام!</div>
+                    ${sumList ? `<ul class="space-y-0.5 text-[11px]">${sumList}</ul>` : ''}
+                    <button
+                        type="button"
+                        onclick="window.location.reload()"
+                        class="w-full mt-1 py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer"
+                    >
+                        تحديث الصفحة لعرض التغييرات ↻
+                    </button>
+                </div>
+            `;
+        } else if (item.status === 'cancelled') {
+            footerHtml = `
+                <div class="p-2 rounded-xl bg-slate-100 text-slate-500 text-xs text-center font-medium">
+                    تم إلغاء هذا المقترح
+                </div>
+            `;
+        }
+
+        return `
+            <div class="bg-white rounded-2xl p-3.5 border border-cyan-200 shadow-sm space-y-2.5">
+                <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${formatRichText(item.message)}</p>
+                ${warningsHtml}
+                <div class="space-y-2">${cardsHtml}</div>
+                ${footerHtml}
+            </div>
+        `;
+    }
+
+    function renderAssistantItem(item) {
+        const cardsHtml = (item.previewCards && item.previewCards.length)
+            ? `<div class="space-y-2 pt-2">${renderPreviewCardsHtml(item.previewCards)}</div>`
+            : '';
+        return `
+            <div class="flex justify-end">
+                <div class="w-full rounded-2xl rounded-tl-sm px-3.5 py-3 bg-white border border-slate-200 text-slate-800 text-xs leading-relaxed shadow-2xs space-y-2">
+                    <div class="whitespace-pre-line">${formatRichText(item.text)}</div>
+                    ${cardsHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderMessages() {
+        const container = document.getElementById('ai-agent-messages');
+        if (!container) return;
+
+        let html = buildWelcomeHtml();
+
+        state.items.forEach((item, idx) => {
+            if (item.type === 'user') {
+                html += `
+                    <div class="flex justify-start">
+                        <div class="max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 bg-indigo-600 text-white text-xs leading-relaxed whitespace-pre-line shadow-2xs" dir="auto">
+                            ${escapeHtml(item.text)}
+                        </div>
+                    </div>
+                `;
+            } else if (item.type === 'assistant') {
+                html += renderAssistantItem(item);
+            } else if (item.type === 'error') {
+                html += `
+                    <div class="rounded-2xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed whitespace-pre-line">
+                        ⚠️ ${escapeHtml(item.text)}
+                    </div>
+                `;
+            } else if (item.type === 'plan') {
+                html += renderPlanCard(item, idx);
+            }
+        });
+
+        if (isAiBusy) {
+            html += `
+                <div class="bg-white rounded-2xl px-4 py-3 border border-slate-200 inline-flex items-center gap-2 text-xs text-slate-500 shadow-2xs">
+                    <span>جاري تحليل الطلب واستخراج البيانات</span>
+                    <span class="inline-flex gap-1">
+                        <span class="ai-typing-dot"></span>
+                        <span class="ai-typing-dot"></span>
+                        <span class="ai-typing-dot"></span>
+                    </span>
+                </div>
+            `;
+        }
+
+        container.innerHTML = html;
+        container.scrollTop = container.scrollHeight;
+        updatePendingBadge();
+    }
+
+    async function syncPendingFromServer() {
+        try {
+            const resp = await fetch('/api/ai-agent/pending', { credentials: 'same-origin' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data.success && data.has_pending) {
+                const exists = state.items.some(it => it.type === 'plan' && it.planId === data.plan_id);
+                if (!exists) {
+                    state.interactionId = data.interaction_id || state.interactionId;
+                    state.items.push({ type: 'user', text: data.user_prompt });
+                    state.items.push({
+                        type: 'plan',
+                        planId: data.plan_id,
+                        message: data.assistant_message,
+                        previewCards: data.preview_cards || [],
+                        warnings: [],
+                        status: 'pending'
+                    });
+                    saveState();
+                    renderMessages();
+                }
+            }
+        } catch (e) {}
+    }
+
+    window.toggleAiAgentWidget = function() {
+        const panel = document.getElementById('ai-agent-panel');
+        if (!panel) return;
+
+        const isHidden = panel.classList.contains('hidden') || panel.style.display === 'none';
+
+        if (!isHidden) {
+            panel.style.opacity = '0';
+            panel.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                panel.classList.add('hidden');
+                panel.classList.remove('flex');
+                panel.style.display = 'none';
+            }, 180);
+            isAiOpen = false;
+        } else {
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+            panel.style.display = 'flex';
+            panel.style.opacity = '0';
+            panel.style.transform = 'scale(0.95)';
+
+            try {
+                renderMessages();
+            } catch (err) {
+                state = { interactionId: null, items: [] };
+                saveState();
+                try { renderMessages(); } catch (e) {}
+            }
+
+            requestAnimationFrame(() => {
+                panel.style.opacity = '1';
+                panel.style.transform = 'scale(1)';
+            });
+
+            setTimeout(() => {
+                const inp = document.getElementById('ai-agent-input');
+                if (inp) inp.focus();
+            }, 60);
+            isAiOpen = true;
+        }
+    };
+
+    window.fillAiExample = function(text) {
+        const inp = document.getElementById('ai-agent-input');
+        if (inp) {
+            inp.value = text;
+            inp.focus();
+        }
+    };
+
+    window.runAiQuickPrompt = function(text) {
+        const inp = document.getElementById('ai-agent-input');
+        if (inp) {
+            inp.value = text;
+            window.sendAiAgentMessage();
+        }
+    };
+
+    window.resetAiAgentConversation = function() {
+        state = { interactionId: null, items: [] };
+        saveState();
+        document.getElementById('ai-api-key-box')?.classList.add('hidden');
+        renderMessages();
+    };
+
+    window.handleAiInputKeydown = function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            window.sendAiAgentMessage();
+        }
+    };
+
+    window.sendAiAgentMessage = async function() {
+        if (isAiBusy) return;
+        const inp = document.getElementById('ai-agent-input');
+        const sendBtn = document.getElementById('ai-agent-send-btn');
+        const msg = (inp ? inp.value : '').trim();
+        if (!msg) return;
+
+        inp.value = '';
+        state.items.push({ type: 'user', text: msg });
+        isAiBusy = true;
+        if (sendBtn) sendBtn.disabled = true;
+        renderMessages();
+
+        const abortCtrl = new AbortController();
+        const timeoutTimer = setTimeout(() => abortCtrl.abort(), 28000);
+
+        try {
+            const resp = await fetch('/api/ai-agent/propose', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                signal: abortCtrl.signal,
+                body: JSON.stringify({
+                    message: msg,
+                    previous_interaction_id: state.interactionId
+                })
+            });
+            clearTimeout(timeoutTimer);
+            const data = await resp.json();
+
+            if (!data.success) {
+                state.items.push({ type: 'error', text: data.error || 'حدث خطأ غير متوقع.' });
+                if (data.can_update_key) {
+                    document.getElementById('ai-api-key-box')?.classList.remove('hidden');
+                }
+            } else {
+                document.getElementById('ai-api-key-box')?.classList.add('hidden');
+                if (data.interaction_id) {
+                    state.interactionId = data.interaction_id;
+                }
+                if (data.has_plan && data.plan_id) {
+                    state.items.forEach(it => {
+                        if (it.type === 'plan' && it.status === 'pending') {
+                            it.status = 'cancelled';
+                        }
+                    });
+                    state.items.push({
+                        type: 'plan',
+                        planId: data.plan_id,
+                        message: data.assistant_message,
+                        previewCards: data.preview_cards || [],
+                        warnings: data.warnings || [],
+                        status: 'pending'
+                    });
+                } else {
+                    state.items.push({
+                        type: 'assistant',
+                        text: data.assistant_message || 'تم استلام رسالتك.',
+                        previewCards: data.preview_cards || [],
+                        warnings: data.warnings || []
+                    });
+                }
+            }
+        } catch (err) {
+            clearTimeout(timeoutTimer);
+            if (err.name === 'AbortError') {
+                state.items.push({ type: 'error', text: 'استغرق الطلب وقتاً أطول من المعتاد، يرجى المحاولة مرة أخرى.' });
+            } else {
+                state.items.push({ type: 'error', text: 'تعذر الاتصال بالخادم، يرجى التحقق من الشبكة.' });
+            }
+        } finally {
+            isAiBusy = false;
+            if (sendBtn) sendBtn.disabled = false;
+            saveState();
+            renderMessages();
+        }
+    };
+
+    window.confirmAiPlan = async function(planId, itemIdx) {
+        if (isAiBusy) return;
+        isAiBusy = true;
+        renderMessages();
+
+        try {
+            const resp = await fetch(`/api/ai-agent/confirm/${planId}`, {
+                method: 'POST',
+                credentials: 'same-origin'
+            });
+            const data = await resp.json();
+            if (data.success) {
+                if (state.items[itemIdx]) {
+                    state.items[itemIdx].status = 'confirmed';
+                    state.items[itemIdx].summaries = data.summaries || [];
+                }
+                saveState();
+                const setupPaths = [
+                    '/tests', '/test-ranges', '/test-result-types', '/devices', '/packages',
+                    '/departments', '/sample-types', '/parameters', '/report-notes',
+                    '/supplies', '/inventory', '/expenses-types', '/expenses-entry',
+                    '/hr', '/partners', '/discount-rules', '/lab-info'
+                ];
+                if (setupPaths.includes(window.location.pathname)) {
+                    setTimeout(() => { window.location.reload(); }, 950);
+                }
+            } else {
+                state.items.push({ type: 'error', text: data.error || 'تعذر تنفيذ المقترح.' });
+                saveState();
+            }
+        } catch (err) {
+            state.items.push({ type: 'error', text: 'حدث خطأ في الاتصال أثناء التأكيد.' });
+        } finally {
+            isAiBusy = false;
+            renderMessages();
+        }
+    };
+
+    window.cancelAiPlan = async function(planId, itemIdx) {
+        if (isAiBusy) return;
+        try {
+            await fetch(`/api/ai-agent/cancel/${planId}`, {
+                method: 'POST',
+                credentials: 'same-origin'
+            });
+        } catch (e) {}
+        if (state.items[itemIdx]) {
+            state.items[itemIdx].status = 'cancelled';
+        }
+        saveState();
+        renderMessages();
+    };
+
+    window.saveAiAgentApiKey = async function() {
+        const keyInput = document.getElementById('ai-new-api-key-input');
+        const btn = document.getElementById('ai-save-key-btn');
+        const keyVal = (keyInput ? keyInput.value : '').trim();
+        if (!keyVal) return;
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'جاري الحفظ...';
+        }
+
+        try {
+            const resp = await fetch('/api/ai-agent/api-key', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ api_key: keyVal })
+            });
+            const data = await resp.json();
+            if (data.success) {
+                keyInput.value = '';
+                document.getElementById('ai-api-key-box')?.classList.add('hidden');
+                state.items.push({ type: 'assistant', text: data.message });
+                saveState();
+                renderMessages();
+                const mainInp = document.getElementById('ai-agent-input');
+                if (mainInp) mainInp.focus();
+            } else {
+                state.items.push({ type: 'error', text: data.error || 'فشل حفظ المفتاح.' });
+                renderMessages();
+            }
+        } catch (e) {
+            state.items.push({ type: 'error', text: 'تعذر حفظ المفتاح.' });
+            renderMessages();
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'حفظ المفتاح';
+            }
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        updatePendingBadge();
+        syncPendingFromServer();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isAiOpen) {
+                window.toggleAiAgentWidget();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!isAiOpen) return;
+            const panel = document.getElementById('ai-agent-panel');
+            const btn = document.getElementById('ai-robot-fab');
+            if (!panel) return;
+            if (panel.contains(e.target)) return;
+            if (btn && (btn === e.target || btn.contains(e.target))) return;
+            window.toggleAiAgentWidget();
+        });
+    });
+})();
+</script>

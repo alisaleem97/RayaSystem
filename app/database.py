@@ -4,18 +4,19 @@
 
 from sqlmodel import create_engine, SQLModel, Session
 from sqlalchemy import event
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import QueuePool
 
 from app.config import DATABASE_URL
 
-# Create engine with StaticPool — optimal for SQLite with multi-threaded access.
-# StaticPool uses a single connection that is reused across all threads,
-# which is the safest strategy for SQLite + FastAPI (single worker).
+# Create engine with QueuePool to allow concurrent readers with SQLite WAL mode.
+# This prevents the single-connection bottleneck of StaticPool.
 engine = create_engine(
     DATABASE_URL,
     echo=False,
     connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
+    poolclass=QueuePool,
+    pool_size=10,
+    max_overflow=20,
 )
 
 

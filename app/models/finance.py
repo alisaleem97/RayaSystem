@@ -40,3 +40,14 @@ class Expense(SQLModel, table=True):
     edited_by: Optional[int] = Field(default=None, foreign_key="user.id")
     edited_at: Optional[datetime] = None
     expense_type: "ExpenseType" = Relationship()
+
+
+class DiscountRule(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    min_total: float = Field(default=0.0)
+    max_total: float = Field(default=0.0)
+    max_discount: float = Field(default=0.0)
+    created_at: datetime = Field(default_factory=datetime.now)
+    created_by: Optional[int] = Field(default=None, foreign_key="user.id")
+    edited_by: Optional[int] = Field(default=None, foreign_key="user.id")
+    edited_at: Optional[datetime] = None

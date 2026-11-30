@@ -21,7 +21,7 @@ def set_perms():
         'dashboard': [],
         'patient_registration': ["save_registration", "discount", "print_barcode", "print_receipt"],
         'patients': ["edit", "delete", "print_barcode", "result_entry"],
-        'patient_edit': ["save", "print_barcode", "print_receipt", "discount"],
+        'patient_edit': ["save", "print_barcode", "print_receipt", "discount", "remove", "delete_visit"],
         'deleted_patients': ["restore", "view"],
         'deleted_tests': [],
         'patient_history': [],

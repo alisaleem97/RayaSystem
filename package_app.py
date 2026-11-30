@@ -13,12 +13,13 @@ def package():
     os.makedirs(dist_dir)
 
     # 1. Copy application directories
-    include_dirs = ['app', 'routes', 'templates', 'static', 'uploads', 'tmp', 'device_interfacing', 'migrations', 'tools']
+    include_dirs = ['app', 'routes', 'templates', 'static', 'uploads', 'tmp', 'device_interfacing', 'migrations', 'tools', 'scripts']
     # Removed lab_database.db from include_files to prevent overwriting production data
     # NOTE: .env is NOT included — server has its own config with different secrets
     include_files = [
         'main.py', 'models.py', 'database.py', 'requirements.txt',
-        'update_system.bat', 'safe_update.bat', 'System_Update_Guide.md'
+        'update_system.bat', 'safe_update.bat', 'System_Update_Guide.md',
+        'token.json', 'client_secret.json'
     ]
 
     for d in include_dirs:

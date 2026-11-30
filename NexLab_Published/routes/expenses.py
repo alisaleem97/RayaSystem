@@ -121,7 +121,7 @@ def expenses_entry_page(request: Request, session: Session = Depends(get_session
     })
 
 @router.post("/expenses-entry/create")
-async def create_expense(
+def create_expense(
     type_id: int = Form(...),
     expense_date: str = Form(...),
     amount: float = Form(...),
@@ -145,7 +145,7 @@ async def create_expense(
             file_name = file.filename
             
             with open(file_path, "wb") as buffer:
-                content = await file.read()
+                content = file.file.read()
                 buffer.write(content)
         
         # Parse date
@@ -174,7 +174,7 @@ async def create_expense(
         return RedirectResponse(url=f"/expenses-entry?error={str(e).replace(' ', '%20')}", status_code=status.HTTP_303_SEE_OTHER)
 
 @router.post("/expenses-entry/update/{expense_id}")
-async def update_expense(
+def update_expense(
     expense_id: int,
     type_id: int = Form(...),
     expense_date: str = Form(...),
@@ -210,7 +210,7 @@ async def update_expense(
             expense.file_name = file.filename
             
             with open(file_path, "wb") as buffer:
-                content = await file.read()
+                content = file.file.read()
                 buffer.write(content)
         
         # Update other fields

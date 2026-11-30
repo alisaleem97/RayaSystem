@@ -118,7 +118,7 @@
                             {% endif %}
 
                             {% if has_button('patients', 'delete') %}
-                            <button onclick="openDeleteModal('{{ item.patient.patient_id }}', '{{ item.patient.full_name }}')" 
+                            <button onclick="openDeleteModal('{{ item.patient.patient_id }}', '{{ item.patient.full_name }}', '{{ item.visit_id }}')" 
                                 class="text-red-600 hover:text-red-900" title="Delete">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -190,7 +190,7 @@
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
                 </svg>
-                Delete Patient
+                Delete Visit
             </h3>
             <p class="text-sm text-red-600 mt-1">Patient: <strong id="deletePatientName"></strong></p>
         </div>
@@ -200,7 +200,7 @@
                 <label class="block text-sm font-medium text-slate-700 mb-2">Deletion Reason <span class="text-red-500">*</span></label>
                 <textarea id="deleteReason" name="deleted_reason" rows="3" required
                     class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:outline-none resize-none"
-                    placeholder="Please enter the reason for deleting this patient..."></textarea>
+                    placeholder="Please enter the reason for deleting this visit..."></textarea>
                 <p id="deleteReasonError" class="text-xs text-red-500 mt-1 hidden">Deletion reason is required.</p>
             </div>
             <div class="px-6 py-4 bg-slate-50 flex justify-end gap-3 border-t border-slate-200">
@@ -210,7 +210,7 @@
                 </button>
                 <button type="submit" id="deleteConfirmBtn"
                     class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-                    Delete Patient
+                    Delete Visit
                 </button>
             </div>
         </form>
@@ -226,23 +226,45 @@ function formatPrice(amount) {
 }
 
 // Delete Modal Functions
-async function openDeleteModal(patientId, patientName) {
+async function openDeleteModal(patientId, patientName, visitId) {
     document.getElementById('deletePatientName').textContent = patientName;
-    document.getElementById('deleteForm').action = `/patients/delete/${patientId}`;
+    document.getElementById('deleteForm').action = `/patients/${patientId}/delete-visit/${visitId}?redirect=patients`;
     document.getElementById('deleteReason').value = '';
     document.getElementById('deleteConfirmBtn').disabled = true;
     document.getElementById('deleteReasonError').classList.add('hidden');
     
+    // Reset textarea state in case it was disabled previously
+    document.getElementById('deleteReason').disabled = false;
+    document.getElementById('deleteReason').classList.remove('bg-slate-100', 'cursor-not-allowed');
+    
     const warningEl = document.getElementById('deleteResultWarning');
     if (warningEl) warningEl.classList.add('hidden');
     
-    // Check if patient has results
+    // Check if visit has results
     try {
-        const resp = await fetch(`/api/patients/${patientId}/has-resulted-tests`);
+        const resp = await fetch(`/api/patients/${patientId}/has-resulted-tests?visit_id=${visitId}`);
         const data = await resp.json();
-        if (data.success && data.has_results && warningEl) {
-            warningEl.textContent = '⚠️ WARNING: This patient has at least one test with a clinical result. Deleting the patient will archive their clinical history.';
-            warningEl.classList.remove('hidden');
+        if (data.success && warningEl) {
+            if (data.has_double_authorized) {
+                warningEl.textContent = '❌ ERROR: This visit has one or more double-authorised tests and cannot be deleted.';
+                warningEl.classList.remove('hidden', 'bg-yellow-100', 'text-yellow-800', 'outline-yellow-300');
+                warningEl.classList.add('bg-red-100', 'text-red-800', 'outline-red-300');
+                document.getElementById('deleteReason').disabled = true;
+                document.getElementById('deleteConfirmBtn').disabled = true;
+                // Add a visual indicator to the disabled textarea
+                document.getElementById('deleteReason').classList.add('bg-slate-100', 'cursor-not-allowed');
+            } else if (data.has_results) {
+                warningEl.textContent = '⚠️ WARNING: This visit has at least one test with a clinical result. Deleting the visit will permanently archive its clinical history.';
+                warningEl.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'outline-red-300');
+                warningEl.classList.add('bg-yellow-100', 'text-yellow-800', 'outline-yellow-300');
+                // Ensure text area is enabled in case it was disabled previously
+                document.getElementById('deleteReason').disabled = false;
+                document.getElementById('deleteReason').classList.remove('bg-slate-100', 'cursor-not-allowed');
+            } else {
+                // Ensure text area is enabled
+                document.getElementById('deleteReason').disabled = false;
+                document.getElementById('deleteReason').classList.remove('bg-slate-100', 'cursor-not-allowed');
+            }
         }
     } catch(e) {
         console.error("Failed to check patient results", e);
@@ -262,6 +284,7 @@ function closeDeleteModal() {
 
 // Enable/disable confirm button based on reason input
 document.getElementById('deleteReason').addEventListener('input', function() {
+    this.value = this.value.replace(/[^a-zA-Z\u0600-\u06FF\s]/g, '');
     const btn = document.getElementById('deleteConfirmBtn');
     const error = document.getElementById('deleteReasonError');
     if (this.value.trim().length > 0) {

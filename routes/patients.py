@@ -10,6 +10,12 @@ from datetime import datetime
 from typing import Optional
 import json
 from pydantic import BaseModel
+import re
+
+def is_valid_reason(reason: str) -> bool:
+    if not reason: return False
+    return bool(re.match(r"^[a-zA-Z\u0600-\u06FF\s]+$", reason.strip()))
+
 from database import get_session
 from models import (
     Patient, PatientVisit, Order, TestDefinition, Package, PackageTest,
@@ -109,7 +115,7 @@ def check_duplicate_registration(request_data: CheckDuplicateRequest, session: S
 # PATIENT REGISTRATION CREATE (WITH PRICE SNAPSHOT)
 # ===========================
 @router.post("/patient-registration/create")
-async def create_patient_registration(
+def create_patient_registration(
     request: Request,
     patient_id: str = Form(...),
     full_name: str = Form(...),
@@ -172,7 +178,6 @@ async def create_patient_registration(
         is_tax_applied = apply_tax_toggle == "on"
         tax_amount = 0.0
         if is_tax_applied:
-            from models import LabInfo
             lab_info = session.exec(select(LabInfo)).first()
             tax_percentage = lab_info.tax_percentage if lab_info else 0.0
             tax_amount = (tax_percentage / 100) * final_total
@@ -290,7 +295,7 @@ async def create_patient_registration(
             elif item['type'] == 'package':
                 package_id = int(item['id'])
                 package = session.get(Package, package_id)
-                package_name = package.package_name if package else ''
+                package_name = package.package_name.strip() if package and package.package_name else ''
                 package_price = package.price if package else 0.0
                 package_tests = session.exec(
                     select(PackageTest).where(PackageTest.package_id == package_id)
@@ -309,8 +314,9 @@ async def create_patient_registration(
                         existing_order.discount_amount += order_discount
                         existing_order.final_price += final_price
                         if existing_order.package_name:
-                            if package_name and package_name not in existing_order.package_name:
-                                existing_order.package_name += f", {package_name}"
+                            existing_pkgs = [n.strip() for n in existing_order.package_name.split(",") if n.strip()]
+                            if package_name and package_name not in existing_pkgs:
+                                existing_order.package_name = ", ".join(existing_pkgs + [package_name])
                         else:
                             existing_order.package_name = package_name
                     else:
@@ -373,8 +379,8 @@ async def create_patient_registration(
                 
                 def _send_welcome():
                     try:
-                        from routes.whatsapp_utils import send_wati_text
-                        send_wati_text(to_phone, welcome_msg, lab_info_data)
+                        from routes.whatsapp_utils import send_whatsapp_text
+                        send_whatsapp_text(to_phone, welcome_msg, lab_info_data)
                     except Exception as e:
                         import logging
                         logging.getLogger("nexlab.whatsapp").warning(f"Welcome message failed: {e}")
@@ -484,15 +490,33 @@ def patients_page(request: Request, session: Session = Depends(get_session)):
         "total_count": total_count,
     })
 @router.get("/api/patients/{patient_id}/has-resulted-tests")
-def check_has_resulted_tests(patient_id: str, session: Session = Depends(get_session)):
+def check_has_resulted_tests(patient_id: str, request: Request, session: Session = Depends(get_session)):
     patient = session.exec(select(Patient).where(Patient.patient_id == patient_id)).first()
     if not patient:
         return JSONResponse({"success": False, "error": "Patient not found"})
         
-    orders = session.exec(select(Order).where(Order.patient_id == patient.id)).all()
+    visit_id = request.query_params.get("visit_id")
+    
+    order_query = select(Order).where(Order.patient_id == patient.id)
+    if visit_id:
+        visit = session.exec(select(PatientVisit).where(PatientVisit.patient_id == patient.id, PatientVisit.visit_id == visit_id)).first()
+        if visit:
+            order_query = order_query.where(Order.visit_id == visit.id)
+            
+    orders = session.exec(order_query).all()
     has_results = any(o.status in ['resulted', 'received', 'authorized', 'double_authorized'] for o in orders)
     
-    return JSONResponse({"success": True, "has_results": has_results})
+    # Check explicitly for double authorized tests (by checking Order status and also Results directly if necessary, but Order status is usually synced)
+    has_double_authorized = any(o.status == 'double_authorized' for o in orders)
+    
+    # To be extremely safe, also check if any results have double_authorized flag
+    if not has_double_authorized and orders:
+        order_ids = [o.id for o in orders]
+        from sqlmodel import col
+        results = session.exec(select(Result).where(col(Result.order_id).in_(order_ids))).all()
+        has_double_authorized = any(r.double_authorized for r in results)
+    
+    return JSONResponse({"success": True, "has_results": has_results, "has_double_authorized": has_double_authorized})
 
 @router.get("/patients/edit/{patient_id}", response_class=HTMLResponse)
 def patient_edit_page(request: Request, patient_id: str, session: Session = Depends(get_session)):
@@ -627,7 +651,7 @@ def patient_edit_page(request: Request, patient_id: str, session: Session = Depe
 @router.post("/api/patients/{patient_id}/remove-test")
 def api_remove_test(patient_id: str, request: Request, session: Session = Depends(get_session)):
     """Immediately delete a specific test order from the patient's latest visit."""
-    if not require_permission(request, session, "patient_edit", "save"):
+    if not require_permission(request, session, "patient_edit", "remove"):
         return JSONResponse({"success": False, "error": "Permission Denied"}, status_code=403)
     try:
         current_user = get_current_user(request, session)
@@ -658,16 +682,23 @@ def api_remove_test(patient_id: str, request: Request, session: Session = Depend
         item_type = request.query_params.get("item_type", "test")
         reason = request.query_params.get("reason", "Removed from patient edit")
         
+        if not is_valid_reason(reason):
+            return JSONResponse({"success": False, "error": "Invalid deletion reason. Please use only letters."}, status_code=400)
+            
         if not test_id:
             return JSONResponse({"success": False, "error": "test_id is required"}, status_code=400)
         
         # Find matching order(s)
+        removed_pkg_name = None
+        pkg_price_per_test = 0.0
         if item_type == "package":
             package_id = test_id
             package = session.get(Package, package_id)
             if not package:
                 return JSONResponse({"success": False, "error": "Package not found"}, status_code=404)
+            removed_pkg_name = package.package_name.strip() if package.package_name else ""
             package_test_ids = [pt.test_id for pt in session.exec(select(PackageTest).where(PackageTest.package_id == package_id)).all()]
+            pkg_price_per_test = (float(package.price) / len(package_test_ids)) if package_test_ids else 0.0
             
             orders_to_delete = session.exec(
                 select(Order)
@@ -685,7 +716,20 @@ def api_remove_test(patient_id: str, request: Request, session: Session = Depend
             return JSONResponse({"success": False, "error": "Order not found"}, status_code=404)
         
         deleted_test_names = []
+        disc_pct = latest_visit.discount_percentage or 0.0
         for order in orders_to_delete:
+            # If removing a package and this test also belongs to another ordered package, keep the order for the remaining package(s)
+            if item_type == "package" and order.package_name:
+                existing_pkgs = [n.strip() for n in order.package_name.split(",") if n.strip()]
+                remaining_pkgs = [n for n in existing_pkgs if n != removed_pkg_name]
+                if remaining_pkgs:
+                    order.package_name = ", ".join(remaining_pkgs)
+                    order.unit_price = max(0.0, (order.unit_price or 0.0) - pkg_price_per_test)
+                    order.discount_amount = order.unit_price * (disc_pct / 100.0) if disc_pct > 0 else 0.0
+                    order.final_price = order.unit_price - order.discount_amount
+                    session.add(order)
+                    continue
+
             # Resolve test name for logging
             test_def = session.get(TestDefinition, order.test_id)
             test_name = test_def.test_name if test_def else f"Test #{order.test_id}"
@@ -1050,7 +1094,7 @@ def update_patient(
             elif item.get('type') == 'package':
                 package_id = int(item['id'])
                 package = session.get(Package, package_id)
-                package_name = package.package_name if package else ''
+                package_name = package.package_name.strip() if package and package.package_name else ''
                 package_price = package.price if package else 0.0
                 package_tests = session.exec(
                     select(PackageTest).where(PackageTest.package_id == package_id)
@@ -1070,8 +1114,10 @@ def update_patient(
                         order.final_price += final_price
                         if not order.package_name:
                             order.package_name = package_name
-                        elif package_name and package_name not in order.package_name:
-                            order.package_name += f", {package_name}"
+                        else:
+                            existing_pkgs = [n.strip() for n in order.package_name.split(",") if n.strip()]
+                            if package_name and package_name not in existing_pkgs:
+                                order.package_name = ", ".join(existing_pkgs + [package_name])
                     elif test_id in created_orders:
                         order = created_orders[test_id]
                         order.unit_price += unit_price
@@ -1079,8 +1125,10 @@ def update_patient(
                         order.final_price += final_price
                         if not order.package_name:
                             order.package_name = package_name
-                        elif package_name and package_name not in order.package_name:
-                            order.package_name += f", {package_name}"
+                        else:
+                            existing_pkgs = [n.strip() for n in order.package_name.split(",") if n.strip()]
+                            if package_name and package_name not in existing_pkgs:
+                                order.package_name = ", ".join(existing_pkgs + [package_name])
                     else:
                         order = Order(
                             order_number=f"ORD-{latest_visit.visit_id}-{test_id}",
@@ -1150,8 +1198,13 @@ def delete_patient_visit(
     session: Session = Depends(get_session)
 ):
     """Delete a specific visit and all its child records: orders, results, result details, payments, attachments."""
-    if not require_permission(request, session, "patients", "delete"):
+    if not require_permission(request, session, "patient_edit", "delete_visit"):
         return RedirectResponse(url=f"/patients/edit/{patient_id}?error=Permission Denied", status_code=status.HTTP_303_SEE_OTHER)
+        
+    redirect_url = "/patients" if request.query_params.get("redirect") == "patients" else f"/patients/edit/{patient_id}"
+    if not is_valid_reason(deleted_reason):
+        return RedirectResponse(url=f"{redirect_url}?error=Invalid deletion reason. Please use only letters.", status_code=status.HTTP_303_SEE_OTHER)
+        
     try:
         current_user = get_current_user(request, session)
         patient = session.exec(select(Patient).where(Patient.patient_id == patient_id)).first()
@@ -1167,15 +1220,29 @@ def delete_patient_visit(
         if not visit:
             return RedirectResponse(url=f"/patients/edit/{patient_id}?error=Visit not found", status_code=status.HTTP_303_SEE_OTHER)
 
-        # Archive the visit before deletion
-        archive_deleted_record(session, "patientvisit", visit.id, model_to_dict(visit), current_user, deleted_reason)
-
-        # 1. Delete all orders (and their results + result details)
+        # 1. Retrieve all orders (and their results + result details)
         orders = session.exec(
             select(Order)
             .options(selectinload(Order.result).selectinload(Result.details))
             .where(Order.visit_id == visit.id)
         ).all()
+        
+        # Prevent deletion if there are double-authorized tests in this visit
+        has_double_authorized = any(o.status == 'double_authorized' for o in orders)
+        if not has_double_authorized and orders:
+            order_ids = [o.id for o in orders]
+            from sqlmodel import col
+            results = session.exec(select(Result).where(col(Result.order_id).in_(order_ids))).all()
+            if any(r.double_authorized for r in results):
+                has_double_authorized = True
+                
+        redirect_url = "/patients" if request.query_params.get("redirect") == "patients" else f"/patients/edit/{patient_id}"
+        
+        if has_double_authorized:
+            return RedirectResponse(url=f"{redirect_url}?error=Cannot delete visit with double-authorised tests", status_code=status.HTTP_303_SEE_OTHER)
+
+        # Archive the visit before deletion
+        archive_deleted_record(session, "patientvisit", visit.id, model_to_dict(visit), current_user, deleted_reason)
 
         deleted_test_names = []
         for order in orders:
@@ -1245,7 +1312,7 @@ def delete_patient_visit(
               f"{len(orders)} orders, {len(payments)} payments, {len(attachments)} attachments")
 
         return RedirectResponse(
-            url=f"/patients/edit/{patient_id}?success=Visit deleted successfully!",
+            url=f"{redirect_url}?success=Visit deleted successfully!",
             status_code=status.HTTP_303_SEE_OTHER
         )
 
@@ -1266,11 +1333,28 @@ def delete_patient_visit(
 def delete_patient(patient_id: str, request: Request, deleted_reason: str = Form(...), session: Session = Depends(get_session)):
     if not require_permission(request, session, "patients", "delete"):
         return RedirectResponse(url="/patients?error=Permission Denied", status_code=status.HTTP_303_SEE_OTHER)
+        
+    if not is_valid_reason(deleted_reason):
+        return RedirectResponse(url="/patients?error=Invalid deletion reason. Please use only letters.", status_code=status.HTTP_303_SEE_OTHER)
+        
     try:
         current_user = get_current_user(request, session)
         patient = session.exec(select(Patient).where(Patient.patient_id == patient_id)).first()
 
         if patient:
+            # Prevent deletion if there are double-authorized tests
+            orders = session.exec(select(Order).where(Order.patient_id == patient.id)).all()
+            has_double_authorized = any(o.status == 'double_authorized' for o in orders)
+            if not has_double_authorized and orders:
+                order_ids = [o.id for o in orders]
+                from sqlmodel import col
+                results = session.exec(select(Result).where(col(Result.order_id).in_(order_ids))).all()
+                if any(r.double_authorized for r in results):
+                    has_double_authorized = True
+                    
+            if has_double_authorized:
+                return RedirectResponse(url="/patients?error=Cannot delete patient with double-authorised tests", status_code=status.HTTP_303_SEE_OTHER)
+
             old_values = model_to_dict(patient)
             patient.is_active = False
             patient.deleted_by = current_user.id if current_user else None

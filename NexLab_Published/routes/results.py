@@ -120,9 +120,10 @@ def result_entry_patients_page(request: Request, session: Session = Depends(get_
                 "color": status_color}
             
             if order.package_name:
-                if order.package_name not in packages:
-                    packages[order.package_name] = []
-                packages[order.package_name].append(test_info)
+                for pkg_name in [n.strip() for n in order.package_name.split(",") if n.strip()]:
+                    if pkg_name not in packages:
+                        packages[pkg_name] = []
+                    packages[pkg_name].append(test_info)
             else:
                 standalones.append(test_info)
         
@@ -196,10 +197,15 @@ def result_entry_page(patient_id: str, request: Request, session: Session = Depe
         if user:
             visit_user_name = user.full_name or user.username
 
-    # Fetch all visits for the "Previous Results" bar
+    # Fetch visits with double-authorized results for the "Previous Results" bar
     all_visits = session.exec(
         select(PatientVisit)
-        .where(PatientVisit.patient_id == patient.id)
+        .join(Order, Order.visit_id == PatientVisit.id)
+        .where(
+            PatientVisit.patient_id == patient.id,
+            Order.status == "double_authorized",
+        )
+        .distinct()
         .order_by(PatientVisit.visit_date.asc())
     ).all()
 
@@ -527,12 +533,12 @@ def result_entry_data(patient_id: str, request: Request, session: Session = Depe
 # SAVE RESULTS API
 # ===========================
 @router.post("/api/result-entry/save")
-async def save_results(request: Request, session: Session = Depends(get_session)):
+def save_results(payload: dict, request: Request, session: Session = Depends(get_session)):
     if not require_permission(request, session, "result_entry", "save"):
         return JSONResponse({"error": "Permission Denied"}, status_code=403)
     try:
         current_user = get_current_user(request, session)
-        body = await request.json()
+        body = payload
         rows = body.get("rows", [])
         now = datetime.now()
         user_id = current_user.id if current_user else 1
@@ -775,7 +781,7 @@ def get_range_for_device(
 # NO SAMPLE ACTIONS & PAGE
 # ===========================
 @router.post("/api/result-entry/no-sample/{order_id}")
-async def mark_no_sample(order_id: int, request: Request, session: Session = Depends(get_session)):
+def mark_no_sample(order_id: int, payload: dict, request: Request, session: Session = Depends(get_session)):
     if not require_permission(request, session, "result_entry", "no_sample"):
         return JSONResponse({"success": False, "message": "Permission Denied"}, status_code=403)
     current_user = get_current_user(request, session)
@@ -783,7 +789,7 @@ async def mark_no_sample(order_id: int, request: Request, session: Session = Dep
         return JSONResponse({"success": False, "message": "Unauthorized"}, status_code=401)
         
     try:
-        data = await request.json()
+        data = payload
         reason = data.get("reason", "")
         
         order = session.get(Order, order_id)

@@ -1,5 +1,7 @@
 import os
+import re
 import base64
+import json
 import requests
 import traceback
 from fastapi.templating import Jinja2Templates
@@ -8,167 +10,191 @@ from playwright.sync_api import sync_playwright
 # Setup Jinja2 to point to your templates folder
 templates = Jinja2Templates(directory="templates")
 
-def send_wati_pdf(phone_number, pdf_bytes, filename, caption, lab_info_dict):
-    """Sends the generated PDF via Wati API using dynamic database credentials."""
+# =============================================================
+# ⚡ STATIC ASSET CACHE — read CSS/fonts from disk only once
+# =============================================================
+_static_cache = {}
+
+def _get_cached_asset(path, mode="r"):
+    if path not in _static_cache:
+        if os.path.exists(path):
+            with open(path, mode, encoding="utf-8" if mode == "r" else None) as f:
+                _static_cache[path] = f.read()
+        else:
+            _static_cache[path] = None
+    return _static_cache[path]
+
+def _get_tailwind_css():
+    return _get_cached_asset("static/tailwind.min.css", "r")
+
+def _get_fonts_css_with_embedded_fonts():
+    cache_key = "__fonts_css_embedded__"
+    if cache_key in _static_cache:
+        return _static_cache[cache_key]
+
+    fonts_css = _get_cached_asset("static/vendor/fonts/fonts.css", "r")
+    if not fonts_css:
+        _static_cache[cache_key] = None
+        return None
+
+    urls = set(re.findall(r"url\('(/static/vendor/fonts/[^']+)'\)", fonts_css))
+    for url_path in urls:
+        local_path = url_path.lstrip('/')
+        if os.path.exists(local_path):
+            with open(local_path, "rb") as font_file:
+                b64 = base64.b64encode(font_file.read()).decode('utf-8')
+                fonts_css = fonts_css.replace(f"url('{url_path}')", f"url('data:font/truetype;base64,{b64}')")
+
+    _static_cache[cache_key] = fonts_css
+    return fonts_css
+
+def _get_alfont_b64():
+    cache_key = "__alfont_b64__"
+    if cache_key in _static_cache:
+        return _static_cache[cache_key]
+
+    alfont_path = "uploads/alfont_com_FormaDJRArabicDeck-Bold-Testing.otf"
+    if os.path.exists(alfont_path):
+        with open(alfont_path, "rb") as f:
+            _static_cache[cache_key] = base64.b64encode(f.read()).decode('utf-8')
+    else:
+        _static_cache[cache_key] = None
+    return _static_cache[cache_key]
+
+
+def send_whatsapp_pdf(phone_number, pdf_bytes, filename, caption, lab_info_dict, visit_id=None):
+    """Queues the generated PDF for sending via UltraMsg API using dynamic database credentials."""
     try:
+        from database import engine
+        from sqlmodel import Session
+        from app.models.lab import WhatsAppQueue
+        
         # Dynamically fetch from the LabInfo dictionary
-        wati_endpoint = lab_info_dict.get("whatsapp_api", "") if lab_info_dict else ""
+        instance_id = lab_info_dict.get("whatsapp_api", "") if lab_info_dict else ""
         token = lab_info_dict.get("whatsapp_token", "") if lab_info_dict else ""
         
-        # Clean token just in case user pasted 'Bearer ' with it
-        if token.lower().startswith("bearer "):
-            token = token[7:].strip()
-            
         # If no credentials exist in the database, abort and return a clear error
-        if not wati_endpoint or not token:
-            print("⚠️ Wati credentials missing from LabInfo database.")
+        if not instance_id or not token:
+            print("⚠️ UltraMsg credentials missing from LabInfo database.")
             return {"status": "error", "message": "WhatsApp API credentials are not configured in settings."}
 
-        # Ensure the endpoint does not end with a slash and has https://
-        wati_endpoint = wati_endpoint.strip()
-        if wati_endpoint and not wati_endpoint.startswith("http"):
-            wati_endpoint = f"https://{wati_endpoint}"
-            
-        # If the user included /api/v1 in the URL, strip it to prevent duplication
-        if "/api/v1" in wati_endpoint:
-            wati_endpoint = wati_endpoint.split("/api/v1")[0]
-            
-        base_url = wati_endpoint.rstrip("/")
-        
-        # Wati API expects the phone number without the '+' sign
         clean_phone = phone_number.replace("+", "")
 
-        url = f"{base_url}/api/v1/sendSessionFile/{clean_phone}"
-        
-        headers = {
-            "Authorization": f"Bearer {token}"
-            # Requests will set Content-Type correctly for multipart/form-data
-        }
-        
-        files = {
-            'file': (filename, pdf_bytes, 'application/pdf')
-        }
-        
-        # Wati generally expects caption as a query parameter for sendSessionFile
-        params = {
-            "caption": caption
+        # Convert PDF bytes to Base64
+        encoded_string = base64.b64encode(pdf_bytes).decode('utf-8')
+        document_data = f"data:application/pdf;base64,{encoded_string}"
+
+        payload_dict = {
+            'type': 'pdf',
+            'to': clean_phone,
+            'filename': filename,
+            'document': document_data,
+            'caption': caption
         }
 
-        response = requests.post(url, headers=headers, params=params, files=files)
-        
-        print("WATI API RESPONSE CODE:", response.status_code)
-        print("WATI API RESPONSE TEXT:", response.text)
-        
-        res_json = {}
-        try:
-            res_json = response.json()
-        except Exception:
-            res_json = {"status": "success" if response.status_code in [200, 201] else "error", "message": response.text}
+        with Session(engine) as session:
+            queue_item = WhatsAppQueue(
+                visit_id=str(visit_id) if visit_id else None,
+                payload=json.dumps(payload_dict),
+                status="pending"
+            )
+            session.add(queue_item)
+            session.commit()
             
-        if response.status_code not in [200, 201] or str(res_json.get("result", "")).lower() == "error" or res_json.get("error"):
-            res_json["status"] = "error"
-            
-        return res_json
+        print("✅ WhatsApp PDF queued successfully!")
+        return {"status": "queued"}
+        
     except Exception as e:
-        print(f"WhatsApp sending failed: {e}")
+        print(f"WhatsApp PDF queueing failed: {e}")
         traceback.print_exc()
         return {"status": "error", "message": str(e)}
 
-def send_wati_text(phone_number, message_text, lab_info_dict, template_name=None):
-    """Sends a WhatsApp message via Wati API.
-    Tries session message first. If contact is new (hasn't messaged first),
-    automatically falls back to template message."""
+def send_whatsapp_text(phone_number, message_text, lab_info_dict, visit_id=None):
+    """Queues a WhatsApp text message via UltraMsg API."""
     try:
-        wati_endpoint = lab_info_dict.get("whatsapp_api", "") if lab_info_dict else ""
+        from database import engine
+        from sqlmodel import Session
+        from app.models.lab import WhatsAppQueue
+        
+        instance_id = lab_info_dict.get("whatsapp_api", "") if lab_info_dict else ""
         token = lab_info_dict.get("whatsapp_token", "") if lab_info_dict else ""
         
-        if token.lower().startswith("bearer "):
-            token = token[7:].strip()
-            
-        if not wati_endpoint or not token:
+        if not instance_id or not token:
             return {"status": "error", "message": "WhatsApp API credentials are not configured."}
 
-        wati_endpoint = wati_endpoint.strip()
-        if not wati_endpoint.startswith("http"):
-            wati_endpoint = f"https://{wati_endpoint}"
-        if "/api/v1" in wati_endpoint:
-            wati_endpoint = wati_endpoint.split("/api/v1")[0]
-        base_url = wati_endpoint.rstrip("/")
-        
         clean_phone = phone_number.replace("+", "")
-        headers = {"Authorization": f"Bearer {token}"}
         
-        # --- Step 1: Try session message (works if contact messaged before) ---
-        url = f"{base_url}/api/v1/sendSessionMessage/{clean_phone}"
-        response = requests.post(url, headers=headers, params={"messageText": message_text})
-        
-        print("WATI SESSION RESPONSE:", response.status_code, response.text[:200])
-        
-        res_json = {}
-        try:
-            res_json = response.json()
-        except Exception:
-            res_json = {"status": "success" if response.status_code in [200, 201] else "error"}
-        
-        # Check if session message succeeded
-        is_invalid_contact = "invalid contact" in str(res_json.get("info", "")).lower()
-        session_ok = response.status_code in [200, 201] and res_json.get("result") != False and not is_invalid_contact
-        
-        if session_ok:
-            return res_json
-        
-        # --- Step 2: Fallback to template message (works for new contacts) ---
-        if not template_name:
-            template_name = lab_info_dict.get("welcome_template_name", "") if lab_info_dict else ""
-        
-        if not template_name:
-            print("⚠️ No template name configured — cannot send to new contact")
-            return {"status": "error", "message": "Contact hasn't messaged first and no Wati template name is configured."}
-        
-        print(f"📨 Falling back to template message: {template_name}")
-        template_url = f"{base_url}/api/v1/sendTemplateMessage/{clean_phone}"
-        template_payload = {
-            "template_name": template_name,
-            "broadcast_name": "welcome_registration"
+        payload_dict = {
+            'type': 'text',
+            'to': clean_phone,
+            'body': message_text
         }
-        
-        tmpl_response = requests.post(template_url, headers={**headers, "Content-Type": "application/json"}, json=template_payload)
-        
-        print("WATI TEMPLATE RESPONSE:", tmpl_response.status_code, tmpl_response.text[:200])
-        
-        tmpl_json = {}
-        try:
-            tmpl_json = tmpl_response.json()
-        except Exception:
-            tmpl_json = {"status": "success" if tmpl_response.status_code in [200, 201] else "error", "message": tmpl_response.text}
+
+        with Session(engine) as session:
+            queue_item = WhatsAppQueue(
+                visit_id=str(visit_id) if visit_id else None,
+                payload=json.dumps(payload_dict),
+                status="pending"
+            )
+            session.add(queue_item)
+            session.commit()
             
-        if tmpl_response.status_code not in [200, 201] or str(tmpl_json.get("result", "")).lower() == "error":
-            tmpl_json["status"] = "error"
-            
-        return tmpl_json
+        print("✅ WhatsApp text queued successfully!")
+        return {"status": "queued"}
+
     except Exception as e:
-        print(f"WhatsApp text sending failed: {e}")
+        print(f"WhatsApp text queueing failed: {e}")
         traceback.print_exc()
         return {"status": "error", "message": str(e)}
 
-def generate_report_pdf(patient, visit, results, lab_info, template_data, barcode_data=None):
+import asyncio
+
+def _generate_report_pdf_sync(patient, visit, results, lab_info, template_data, barcode_data=None, base_url="http://127.0.0.1:8000/"):
     """
-    Optimized Playwright PDF generator for maximum speed.
+    Optimized Playwright PDF generator — cached assets + fast wait strategy.
+    Each call launches its own Playwright context to avoid greenlet threading issues
+    when called from FastAPI background tasks.
     """
     print("🚀🚀🚀 PLAYWRIGHT ENGINE IS STARTING (OPTIMIZED)! 🚀🚀🚀")
     try:
-        # Fetch formatted results quickly
-        try:
-            patient_id = patient.get("patient_id")
-            api_url = f"http://127.0.0.1:8000/api/double-authorized-tests/{patient_id}"
+        # Use the provided 'results' list directly (which correctly reflects the user's selected tests)
+
+        # Convert all LabInfo images and Template Watermarks to Base64 to bypass network errors completely
+        def to_base64(filename):
+            if not filename: return filename
+            filepath = os.path.join("uploads", filename)
+            if os.path.exists(filepath):
+                try:
+                    with open(filepath, "rb") as img_file:
+                        b64 = base64.b64encode(img_file.read()).decode('utf-8')
+                        ext = filepath.split('.')[-1].lower()
+                        mime = f"image/{ext}" if ext in ['png', 'jpeg', 'jpg', 'gif', 'svg'] else "image/png"
+                        return f"data:{mime};base64,{b64}"
+                except Exception as e:
+                    print(f"⚠️ Failed to encode image {filename}: {e}")
+            return filename
+
+        if isinstance(lab_info, dict):
+            for key in ['lab_logo', 'lab_stamp_1', 'lab_stamp_2', 'lab_signature_1', 'lab_signature_2', 'lab_image_1', 'lab_image_2', 'lab_qr_1', 'lab_qr_2']:
+                if lab_info.get(key):
+                    lab_info[key] = to_base64(lab_info[key])
+                    
+        if template_data and isinstance(template_data, dict):
+            elements_data = template_data.get("elements", "[]")
+            if isinstance(elements_data, str):
+                try:
+                    elements_data = json.loads(elements_data)
+                except:
+                    elements_data = []
             
-            api_resp = requests.get(api_url, timeout=3)
-            if api_resp.status_code == 200:
-                api_data = api_resp.json()
-                if api_data.get("success"):
-                    results = api_data.get("results", [])
-        except Exception as api_err:
-            print(f"⚠️ Local API fetch failed: {api_err}")
+            # Process watermark images
+            elements_list = elements_data.get("elements", []) if isinstance(elements_data, dict) else elements_data
+            for el in elements_list:
+                if isinstance(el, dict) and el.get("type") == "watermark" and el.get("image"):
+                    el["image"] = to_base64(el["image"])
+                    
+            # MUST put it back as a string so print_report.html `JSON.parse` doesn't crash!
+            template_data["elements"] = json.dumps(elements_data)
 
         # Render Template
         template = templates.get_template("print_report.html")
@@ -181,39 +207,96 @@ def generate_report_pdf(patient, visit, results, lab_info, template_data, barcod
             "results": results 
         })
         
+        # Base64 embed the custom Arabic font (cached — no disk I/O after first call)
+        alfont_b64 = _get_alfont_b64()
+        if alfont_b64:
+            html_content = html_content.replace(
+                "url('/uploads/alfont_com_FormaDJRArabicDeck-Bold-Testing.otf')",
+                f"url('data:font/opentype;base64,{alfont_b64}')"
+            )
+        
+        # Inject Tailwind CSS inline (cached — no disk I/O after first call)
+        tailwind_css = _get_tailwind_css()
+        if tailwind_css:
+            html_content = html_content.replace(
+                '<link href="/static/tailwind.min.css" rel="stylesheet">',
+                f"<style>{tailwind_css}</style>"
+            )
+                
+        # Inject fonts.css and its fonts directly (cached — no disk I/O after first call)
+        fonts_css = _get_fonts_css_with_embedded_fonts()
+        if fonts_css:
+            html_content = html_content.replace(
+                '<link href="/static/vendor/fonts/fonts.css" rel="stylesheet">',
+                f"<style>{fonts_css}</style>"
+            )
+        
         paper_size = template_data.get('paperSize', 'A4').upper()
         os.makedirs("tmp", exist_ok=True)
-        html_content = html_content.replace("<head>", "<head><base href='http://127.0.0.1:8000/'>")
+        html_content = html_content.replace("<head>", f"<head><base href='{base_url}'>")
         
-        # Fire up Headless Chrome with Speed Optimizations
-        with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=True,
-                args=[
-                    '--disable-gpu',
-                    '--disable-dev-shm-usage',
-                    '--disable-setuid-sandbox',
-                    '--no-sandbox',
-                    '--single-process'
-                ]
-            )
-            page = browser.new_page()
-            
-            page.set_content(html_content, wait_until="load")
-            page.evaluate("document.fonts.ready")
-            
-            pdf_bytes = page.pdf(
-                format=paper_size,
-                print_background=True,
-                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"}
-            )
-            browser.close()
-            
-        with open("tmp/last_whatsapp_report.pdf", "wb") as f: 
-            f.write(pdf_bytes)
-            
-        return pdf_bytes
+        # ⚡ Launch Playwright fresh in THIS thread's greenlet context (safe for background tasks)
+        # Retry once if Chromium crashes (can happen with very large HTML payloads)
+        last_error = None
+        for attempt in range(2):
+            try:
+                with sync_playwright() as p:
+                    browser = p.chromium.launch(
+                        headless=True,
+                        args=[
+                            '--disable-gpu',
+                            '--disable-dev-shm-usage',
+                            '--disable-setuid-sandbox',
+                            '--no-sandbox',
+                            '--disable-extensions',
+                            '--disable-background-networking',
+                            '--disable-sync',
+                            '--disable-translate',
+                        ]
+                    )
+                    try:
+                        context = browser.new_context(
+                            viewport={'width': 794, 'height': 1122},
+                            device_scale_factor=1
+                        )
+                        page = context.new_page()
+                        
+                        # ⚡ Use 'domcontentloaded' — all assets are already inlined (CSS, fonts, images),
+                        # so no network requests need to finish.
+                        page.set_content(html_content, wait_until="domcontentloaded", timeout=30000)
+                        
+                        # CRITICAL: Emulate print media so elements render with @media print CSS rules perfectly
+                        page.emulate_media(media="print")
+                        page.evaluate("document.fonts.ready")
+                        
+                        pdf_bytes = page.pdf(
+                            format=paper_size,
+                            prefer_css_page_size=False,
+                            print_background=True,
+                            margin={"top": "0", "right": "0", "bottom": "0", "left": "0"}
+                        )
+                    finally:
+                        browser.close()
+                    
+                with open("tmp/last_whatsapp_report.pdf", "wb") as f: 
+                    f.write(pdf_bytes)
+                    
+                return pdf_bytes
+            except Exception as e:
+                last_error = e
+                if attempt == 0:
+                    print(f"⚠️ Playwright attempt 1 failed ({e}), retrying...")
+                    continue
+                else:
+                    raise last_error
         
     except Exception as e:
         traceback.print_exc()
         raise e
+
+async def generate_report_pdf(*args, **kwargs):
+    """
+    Async wrapper that offloads the entire synchronous Playwright block 
+    to a background thread, preventing the FastAPI event loop from freezing.
+    """
+    return await asyncio.to_thread(_generate_report_pdf_sync, *args, **kwargs)

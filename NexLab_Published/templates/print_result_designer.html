@@ -535,6 +535,8 @@
                     Watermark</div>
                 <div class="element-item special-item" data-type="barcode_image"><i class="fas fa-barcode mr-2"></i>
                     Barcode</div>
+                <div class="element-item special-item" data-type="gdrive_qr" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white;"><i class="fas fa-qrcode mr-2"></i>
+                    Google Drive QR</div>
             </div>
 
             <div class="mb-2">
@@ -1072,6 +1074,7 @@
             if (el.type === 'shape_box') return `<div style="width:100%; height:100%; border:${el.borderWidth || 2}px solid ${el.color || el.borderColor || '#334155'}; background:${el.bgColor || 'transparent'};"></div>`;
             if (el.type === 'shape_circle') return `<div style="width:100%; height:100%; border:${el.borderWidth || 2}px solid ${el.color || el.borderColor || '#334155'}; border-radius:50%; background:${el.bgColor || 'transparent'};"></div>`;
             if (el.type === 'barcode_image') return `<div class="bg-white border p-1 w-full h-full flex flex-col items-center"><div class="w-full flex-grow bg-[repeating-linear-gradient(90deg,#000,#000_2px,#fff_2px,#fff_4px)] transition-all"></div><span class="text-[10px] mt-1 font-mono">1234567890</span></div>`;
+            if (el.type === 'gdrive_qr') return `<div class="w-full h-full bg-white border-2 border-emerald-400 flex flex-col items-center justify-center rounded" style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);"><i class="fas fa-qrcode text-emerald-600" style="font-size: ${Math.min(el.width, el.height) * 0.5}px;"></i><span class="text-[8px] text-emerald-700 font-bold mt-1">Google Drive QR</span></div>`;
             if (el.type === 'custom_text') return el.content || 'Double click to edit text';
             if (el.type === 'watermark') {
                 if (el.image) return `<div style="width:100%; height:100%; background-image:url('/uploads/${el.image}'); background-size:contain; background-repeat:no-repeat; background-position:center; opacity:1;"></div>`;

@@ -94,9 +94,10 @@ def patient_status_page(request: Request, session: Session = Depends(get_session
             }
             
             if order.package_name:
-                if order.package_name not in packages:
-                    packages[order.package_name] = []
-                packages[order.package_name].append(test_obj)
+                for pkg_name in [n.strip() for n in order.package_name.split(",") if n.strip()]:
+                    if pkg_name not in packages:
+                        packages[pkg_name] = []
+                    packages[pkg_name].append(test_obj)
             else:
                 standalones.append(test_obj)
                 

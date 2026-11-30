@@ -22,7 +22,7 @@ def get_current_user_id(request: Request):
     return user_id
 
 @router.get("/", response_class=HTMLResponse)
-async def messages_page(request: Request, session: Session = Depends(get_session)):
+def messages_page(request: Request, session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     current_user = session.get(User, user_id)
     if not current_user:
@@ -31,7 +31,7 @@ async def messages_page(request: Request, session: Session = Depends(get_session
     return templates.TemplateResponse("messages.html", {"request": request, "current_user": current_user})
 
 @router.get("/api/users")
-async def get_all_users(request: Request, session: Session = Depends(get_session)):
+def get_all_users(request: Request, session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     users = session.exec(select(User).where(User.is_active == True)).all()
     # Exclude admin if it's not relevant, or just return all except self
@@ -48,7 +48,7 @@ async def get_all_users(request: Request, session: Session = Depends(get_session
     return {"users": users_data}
 
 @router.get("/api/chats")
-async def get_user_chats(request: Request, session: Session = Depends(get_session)):
+def get_user_chats(request: Request, session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     
     # Get all chats the user is a member of
@@ -116,7 +116,7 @@ async def get_user_chats(request: Request, session: Session = Depends(get_sessio
     return {"chats": chats_data}
 
 @router.get("/api/chats/{chat_id}/history")
-async def get_chat_history(chat_id: int, request: Request, session: Session = Depends(get_session)):
+def get_chat_history(chat_id: int, request: Request, session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     
     # Verify membership
@@ -170,7 +170,7 @@ async def get_chat_history(chat_id: int, request: Request, session: Session = De
     return {"messages": msg_data}
 
 @router.post("/api/chats/create")
-async def create_chat(data: dict, request: Request, session: Session = Depends(get_session)):
+def create_chat(data: dict, request: Request, session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     is_group = data.get("is_group", False)
     members_ids = data.get("members", [])
@@ -207,7 +207,7 @@ async def create_chat(data: dict, request: Request, session: Session = Depends(g
     return {"chat_id": new_chat.id}
 
 @router.post("/api/upload")
-async def upload_attachment(request: Request, file: UploadFile, type: str = Form(...), session: Session = Depends(get_session)):
+def upload_attachment(request: Request, file: UploadFile, type: str = Form(...), session: Session = Depends(get_session)):
     user_id = get_current_user_id(request)
     
     upload_dir = Path("uploads/chat_media")
@@ -221,7 +221,7 @@ async def upload_attachment(request: Request, file: UploadFile, type: str = Form
         
     filepath = upload_dir / filename
     
-    content = await file.read()
+    content = file.file.read()
     with open(filepath, "wb") as f:
         f.write(content)
         

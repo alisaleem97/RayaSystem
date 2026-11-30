@@ -17,6 +17,8 @@ class LabInfo(SQLModel, table=True):
     lab_phone_2: Optional[str] = Field(default=None)
     whatsapp_api: Optional[str] = Field(default=None)
     whatsapp_token: Optional[str] = Field(default=None)
+    whatsapp_group_id: Optional[str] = Field(default=None)
+    whatsapp_notify_enabled: bool = Field(default=False)
     telegram_api: Optional[str] = Field(default=None)
     telegram_token: Optional[str] = Field(default=None)
     lab_qr_1: Optional[str] = Field(default=None)
@@ -59,3 +61,25 @@ class PrintTemplate(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     edited_by: Optional[int] = Field(default=None, foreign_key="user.id")
     edited_at: Optional[datetime] = None
+
+
+class WhatsAppNotificationLog(SQLModel, table=True):
+    """Tracks WhatsApp group notifications sent to prevent duplicate messages."""
+    __tablename__ = "whatsapp_notification_log"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    visit_id: int = Field(foreign_key="patientvisit.id", index=True)
+    notification_type: str = Field()  # "pending_2h" or "authorize_5m"
+    sent_at: datetime = Field(default_factory=datetime.now)
+
+class WhatsAppQueue(SQLModel, table=True):
+    __tablename__ = "whatsapp_queue"
+    
+    id: Optional[int] = Field(default=None, primary_key=True)
+    message_id: Optional[str] = Field(default=None, index=True)
+    visit_id: Optional[str] = Field(default=None, index=True)
+    payload: str = Field(default="{}")  # JSON payload
+    status: str = Field(default="pending", index=True)
+    retries: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)

@@ -39,6 +39,13 @@ desktop.ini
 .env
 .env.local
 
+# Google Drive service account & OAuth credentials
+*credentials*.json
+*service-account*.json
+historical-results-*.json
+client_secret.json
+token.json
+
 # Logs
 *.log
 

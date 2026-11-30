@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, Request, status, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlmodel import Session, select
 from datetime import datetime, timedelta
+from sqlalchemy.orm import selectinload
 from typing import Optional
 import os
 import secrets
@@ -38,7 +39,7 @@ def detailed_income_page(request: Request, session: Session = Depends(get_sessio
 
     # 1. Fetch Visits for the selected date (exclude soft-deleted patients)
     visits = session.exec(
-        select(PatientVisit)
+        select(PatientVisit).options(selectinload(PatientVisit.patient))
         .join(Patient, PatientVisit.patient_id == Patient.id)
         .where(Patient.is_active == True)
         .where(PatientVisit.visit_date >= start_date)
@@ -105,7 +106,7 @@ def net_amounts_page(request: Request, session: Session = Depends(get_session)):
 
     # 1. Fetch Visits (exclude soft-deleted patients)
     visits = session.exec(
-        select(PatientVisit)
+        select(PatientVisit).options(selectinload(PatientVisit.patient))
         .join(Patient, PatientVisit.patient_id == Patient.id)
         .where(Patient.is_active == True)
         .where(PatientVisit.visit_date >= start_date)
@@ -210,7 +211,7 @@ def payment_records_page(request: Request, session: Session = Depends(get_sessio
     records = []
 
     if record_type in ["all", "receive"]:
-        query = select(PatientVisit).join(Patient, PatientVisit.patient_id == Patient.id).where(Patient.is_active == True, PatientVisit.visit_date >= start_datetime, PatientVisit.visit_date <= end_datetime)
+        query = select(PatientVisit).options(selectinload(PatientVisit.patient)).join(Patient, PatientVisit.patient_id == Patient.id).where(Patient.is_active == True, PatientVisit.visit_date >= start_datetime, PatientVisit.visit_date <= end_datetime)
         if user_filter != "all":
             query = query.where(PatientVisit.created_by == int(user_filter))
         
@@ -293,7 +294,7 @@ def patients_number_page(request: Request, session: Session = Depends(get_sessio
     except ValueError:
         return RedirectResponse(url="/reports/patients-number?error=Invalid datetime format", status_code=status.HTTP_303_SEE_OTHER)
 
-    query = select(PatientVisit).join(Patient, PatientVisit.patient_id == Patient.id).where(Patient.is_active == True, PatientVisit.visit_date >= start_datetime, PatientVisit.visit_date <= end_datetime)
+    query = select(PatientVisit).options(selectinload(PatientVisit.patient)).join(Patient, PatientVisit.patient_id == Patient.id).where(Patient.is_active == True, PatientVisit.visit_date >= start_datetime, PatientVisit.visit_date <= end_datetime)
     visits = session.exec(query).all()
     
     # Group by date
@@ -360,7 +361,7 @@ def tests_number_page(request: Request, session: Session = Depends(get_session))
     tests_list = session.exec(select(TestDefinition).where(TestDefinition.deleted_at == None)).all()
     devices_list = session.exec(select(Device).where(Device.deleted_at == None)).all()
 
-    query = select(Order).join(Patient, Order.patient_id == Patient.id).where(Patient.is_active == True, Order.order_date >= start_datetime, Order.order_date <= end_datetime)
+    query = select(Order).options(selectinload(Order.test), selectinload(Order.result)).join(Patient, Order.patient_id == Patient.id).where(Patient.is_active == True, Order.order_date >= start_datetime, Order.order_date <= end_datetime)
     
     if test_filter != "all":
         query = query.where(Order.test_id == int(test_filter))
@@ -411,6 +412,71 @@ def tests_number_page(request: Request, session: Session = Depends(get_session))
     })
 
 # ===========================
+# VISITS NUMBER REPORT
+# ===========================
+@router.get("/reports/visits-number", response_class=HTMLResponse)
+def visits_number_page(request: Request, session: Session = Depends(get_session)):
+    if not require_permission(request, session, "visits_number"):
+        return RedirectResponse(url="/dashboard?error=Permission Denied", status_code=status.HTTP_303_SEE_OTHER)
+        
+    start_date_str = request.query_params.get("start_date")
+    start_time_str = request.query_params.get("start_time", "00:00")
+    end_date_str = request.query_params.get("end_date")
+    end_time_str = request.query_params.get("end_time", "23:59")
+    
+    if not start_date_str:
+        start_date_str = datetime.now().strftime("%Y-%m-%d")
+    if not end_date_str:
+        end_date_str = start_date_str
+        
+    try:
+        start_datetime = datetime.strptime(f"{start_date_str} {start_time_str}", "%Y-%m-%d %H:%M")
+        end_datetime = datetime.strptime(f"{end_date_str} {end_time_str}", "%Y-%m-%d %H:%M").replace(second=59, microsecond=999999)
+    except ValueError:
+        return RedirectResponse(url="/reports/visits-number?error=Invalid datetime format", status_code=status.HTTP_303_SEE_OTHER)
+
+    query = select(PatientVisit).options(selectinload(PatientVisit.patient)).join(Patient, PatientVisit.patient_id == Patient.id).where(Patient.is_active == True, PatientVisit.visit_date >= start_datetime, PatientVisit.visit_date <= end_datetime)
+    visits = session.exec(query).all()
+    
+    # Group by patient
+    from collections import defaultdict
+    patient_visits = defaultdict(int)
+    patient_info = {}
+
+    for v in visits:
+        patient_visits[v.patient_id] += 1
+        if v.patient_id not in patient_info and v.patient:
+            patient_info[v.patient_id] = {
+                "patient_code": v.patient.patient_id,
+                "patient_name": v.patient.full_name
+            }
+
+    rows = []
+    total_visits = 0
+    
+    for pid, count in patient_visits.items():
+        info = patient_info.get(pid, {"patient_code": "-", "patient_name": "-"})
+        rows.append({
+            "patient_code": info["patient_code"],
+            "patient_name": info["patient_name"],
+            "visit_count": count
+        })
+        total_visits += count
+
+    # Sort rows by visit count descending
+    rows.sort(key=lambda x: x["visit_count"], reverse=True)
+
+    return templates.TemplateResponse("visits_number.html", {
+        "request": request,
+        "start_date": start_date_str,
+        "start_time": start_time_str,
+        "end_date": end_date_str,
+        "end_time": end_time_str,
+        "rows": rows,
+        "total_visits": total_visits
+    })
+
+# ===========================
 # DISCOUNT REPORT
 # ===========================
 @router.get("/reports/discount", response_class=HTMLResponse)
@@ -443,7 +509,7 @@ def discount_report_page(request: Request, session: Session = Depends(get_sessio
     user_dict = {u.id: u.full_name for u in users}
 
     # Query PatientVisit where discount_amount > 0 and within date range (exclude soft-deleted patients)
-    query = select(PatientVisit).join(Patient, PatientVisit.patient_id == Patient.id).where(
+    query = select(PatientVisit).options(selectinload(PatientVisit.patient)).join(Patient, PatientVisit.patient_id == Patient.id).where(
         Patient.is_active == True,
         PatientVisit.discount_amount > 0,
         PatientVisit.visit_date >= start_datetime, 
@@ -702,7 +768,7 @@ def remain_report_page(request: Request, session: Session = Depends(get_session)
     user_dict = {u.id: u.full_name for u in users}
 
     # Query PatientVisit where remaining_amount > 0 and within date range (exclude soft-deleted patients)
-    query = select(PatientVisit).join(Patient, PatientVisit.patient_id == Patient.id).where(
+    query = select(PatientVisit).options(selectinload(PatientVisit.patient)).join(Patient, PatientVisit.patient_id == Patient.id).where(
         Patient.is_active == True,
         PatientVisit.remaining_amount > 0,
         PatientVisit.visit_date >= start_datetime, 

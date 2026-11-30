@@ -1,5 +1,5 @@
 # routes/call_centre.py
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
@@ -15,7 +15,7 @@ from models import Patient, PatientVisit, Order, Result, TestRange, LabInfo, Pri
 # ✅ Shared templates (with AutoUserTemplates) + helpers
 from routes.helpers import templates, get_current_user, log_audit_action, log_activity_action, require_permission, age_to_days
 from fastapi.responses import RedirectResponse, JSONResponse
-from routes.whatsapp_utils import generate_report_pdf, send_wati_pdf
+from routes.whatsapp_utils import generate_report_pdf, send_whatsapp_pdf
 
 # --- Google Gemini AI Setup ---
 import os
@@ -29,6 +29,12 @@ class AIRequest(BaseModel):
 
 class WhatsAppPayload(BaseModel):
     order_ids: Optional[List[int]] = None
+
+# =============================================================
+# ⚡ IN-MEMORY TRACKER for background WhatsApp tasks
+# =============================================================
+# Keyed by visit_id → { "status": "pending"|"sent"|"failed", "message": str }
+_whatsapp_tasks: dict = {}
 
 router = APIRouter(tags=["Call Centre"])
 
@@ -189,10 +195,15 @@ def view_call_centre_patient(visit_id: str, request: Request, session: Session =
         if user:
             visit_user_name = user.full_name or user.username
             
-    # Fetch all visits for the "Previous Results" bar
+    # Fetch visits with double-authorized results for the "Previous Results" bar
     all_visits = session.exec(
         select(PatientVisit)
-        .where(PatientVisit.patient_id == patient.id)
+        .join(Order, Order.visit_id == PatientVisit.id)
+        .where(
+            PatientVisit.patient_id == patient.id,
+            Order.status == "double_authorized",
+        )
+        .distinct()
         .order_by(PatientVisit.visit_date.asc())
     ).all()
             
@@ -287,7 +298,7 @@ def mark_printed(visit_id: str, request: Request, session: Session = Depends(get
 
 # ✅ NEW: Added request dependency to track WHO sent the WhatsApp message
 @router.post("/api/send-whatsapp/{visit_id}")
-def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[WhatsAppPayload] = None, session: Session = Depends(get_session)):
+def send_whatsapp_results(visit_id: str, request: Request, background_tasks: BackgroundTasks, payload: Optional[WhatsAppPayload] = None, session: Session = Depends(get_session)):
     if not require_permission(request, session, "call_centre", "send_whatsapp"):
         return JSONResponse({"success": False, "message": "Permission Denied"}, status_code=403)
     current_user = get_current_user(request, session)
@@ -303,6 +314,7 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
         return JSONResponse({"success": False, "error": "The patient has remaining money not paid."}, status_code=400)
     
     query = select(Order).options(
+        selectinload(Order.test).selectinload(TestDefinition.department),
         selectinload(Order.test).selectinload(TestDefinition.test_parameters).selectinload(TestParameter.parameter),
         selectinload(Order.result).selectinload(Result.details)
     ).where(Order.visit_id == visit.id, Order.status != "no_sample")
@@ -310,6 +322,14 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
         query = query.where(Order.id.in_(payload.order_ids))
         
     orders = session.exec(query).all()
+    orders = sorted(
+        orders,
+        key=lambda o: (
+            o.test.department_id if (o.test and o.test.department_id is not None) else 999999,
+            bool(o.test.print_separately) if o.test else False,
+            o.id or 0
+        )
+    )
     test_ids = [order.test_id for order in orders if order.test_id]
     all_result_types = session.exec(
         select(TestResultType).where(TestResultType.test_id.in_(test_ids), TestResultType.is_active == True)
@@ -326,6 +346,8 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
         test = order.test
         res = order.result
         if not test: continue
+        dept_id = test.department_id
+        dept_name = test.department.department_name if test.department else ""
         
         # Fetch ranges for this test/patient (same logic as print report)
         ranges = session.exec(
@@ -352,13 +374,22 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
             return best
         
         if test.test_parameters:
-            structured_results.append({"type": "parent", "test_name": test.test_name, "print_separately": test.print_separately, "note": res.note if res else ""})
+            structured_results.append({
+                "type": "parent",
+                "test_name": test.test_name,
+                "department_id": dept_id,
+                "department_name": dept_name,
+                "print_separately": test.print_separately,
+                "note": res.note if res else ""
+            })
             for tp in test.test_parameters:
                 p = tp.parameter
                 d = next((dt for dt in res.details if dt.parameter_id == p.id), None) if res else None
                 rng = find_range(p.id)
                 structured_results.append({
                     "type": "child", "parameter_name": p.parameter_name, "result_value": d.result_value if d else "-",
+                    "department_id": dept_id,
+                    "department_name": dept_name,
                     "result_type": get_result_type(test.id, p.id),
                     "unit": rng.unit if rng else "",
                     "range": rng.text_range if rng and rng.range_type == "text" else (f"{rng.normal_from} - {rng.normal_to}" if rng and rng.normal_from is not None else ""),
@@ -369,6 +400,8 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
             rng = find_range(None)
             structured_results.append({
                 "type": "standalone", "test_name": test.test_name, "result_value": res.result_value if res else "-",
+                "department_id": dept_id,
+                "department_name": dept_name,
                 "result_type": get_result_type(test.id, None),
                 "unit": rng.unit if rng else "",
                 "range": rng.text_range if rng and rng.range_type == "text" else (f"{rng.normal_from} - {rng.normal_to}" if rng and rng.normal_from is not None else ""),
@@ -402,15 +435,6 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
         barcode_data = barcode_data.split("base64,")[1]
 
     try:
-        pdf_bytes = generate_report_pdf(
-            jsonable_encoder(patient), 
-            jsonable_encoder(visit), 
-            structured_results, 
-            jsonable_encoder(lab_info), 
-            template_data,
-            barcode_data
-        )
-        
         to_phone = patient.phone_number
         if not to_phone:
             raise HTTPException(status_code=400, detail="Patient phone number not found")
@@ -423,47 +447,121 @@ def send_whatsapp_results(visit_id: str, request: Request, payload: Optional[Wha
         safe_name = "".join(c for c in patient.full_name if c.isalnum() or c in (' ', '_', '-')).strip()
         filename = f"{safe_name}.pdf"
         caption = f"{patient.full_name}"
+
+        # Serialize required data for background
+        patient_data = jsonable_encoder(patient)
+        visit_data = jsonable_encoder(visit)
+        lab_info_data = jsonable_encoder(lab_info)
+        user_id = current_user.id if current_user else None
+        patient_id_val = patient.id
+        visit_id_val = visit.id
+        # Optional base_url if generate_report_pdf needs it in Raya
+        # req_base_url = str(request.base_url) 
         
-        # Using dynamic lab_info credentials!
-        report = send_wati_pdf(to_phone, pdf_bytes, filename, caption, jsonable_encoder(lab_info))
+        # Mark this visit as "pending" in the in-memory tracker
+        _whatsapp_tasks[visit_id] = {"status": "pending", "message": "Generating PDF and sending..."}
+
+        async def process_and_send():
+            try:
+                from database import engine
+                from sqlmodel import Session as BgSession
+                
+                # generate_report_pdf is async (wraps sync Playwright in asyncio.to_thread internally)
+                pdf_bytes = await generate_report_pdf(
+                    patient_data, 
+                    visit_data, 
+                    structured_results, 
+                    lab_info_data, 
+                    template_data,
+                    barcode_data
+                )
+                
+                _whatsapp_tasks[visit_id] = {"status": "pending", "message": "PDF ready, sending via WhatsApp..."}
+                
+                # send_whatsapp_pdf is synchronous (queue insert) — offload to thread
+                import asyncio
+                report = await asyncio.to_thread(
+                    send_whatsapp_pdf,
+                    to_phone, pdf_bytes, filename, caption, lab_info_data, visit_id=visit_id_val
+                )
+                
+                if report.get('status') == 'queued':
+                    # ✅ Successfully queued
+                    with BgSession(engine) as bg_session:
+                        from models import PatientVisit
+                        bg_visit = bg_session.exec(select(PatientVisit).where(PatientVisit.id == visit_id_val)).first()
+                        if bg_visit:
+                            bg_visit.is_whatsapp_sent = True
+                            bg_visit.is_called = True
+                            bg_session.add(bg_visit)
+
+                            from models import User
+                            bg_user = bg_session.get(User, user_id) if user_id else None
+
+                            log_audit_action(
+                                session=bg_session,
+                                table_name="patientvisit",
+                                record_id=bg_visit.id,
+                                action="DISPATCH",
+                                current_user=bg_user,
+                                new_values={"action": "Results sent to patient via WhatsApp and marked as Called", "phone": to_phone}
+                            )
+
+                            log_activity_action(
+                                bg_session, 
+                                "SEND_WHATSAPP", 
+                                f"Sent results via WhatsApp to {to_phone} for patient {patient_data.get('full_name', '')}", 
+                                bg_user, 
+                                "patient", 
+                                patient_id_val
+                            )
+                            bg_session.commit()
+                    
+                    _whatsapp_tasks[visit_id] = {"status": "sent", "message": "WhatsApp message sent successfully."}
+                else:
+                    # ❌ UltraMsg did NOT confirm
+                    error_msg = report.get("message", "") or report.get("error", "") or "not send"
+                    _whatsapp_tasks[visit_id] = {"status": "failed", "message": error_msg}
+                    
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                _whatsapp_tasks[visit_id] = {"status": "failed", "message": str(e)}
+
+        # Fire background task and return immediately
+        background_tasks.add_task(process_and_send)
         
-        if report.get('status') != 'error' and not str(report.get('result')).lower() == 'error':
-            visit.is_whatsapp_sent = True
-            session.add(visit)
-
-            # ---------------------------------------------------------
-            # ✅ NEW: INJECT AUDIT LOG HERE (Tracking WhatsApp Dispatch)
-            # ---------------------------------------------------------
-            log_audit_action(
-                session=session,
-                table_name="patientvisit",
-                record_id=visit.id,
-                action="DISPATCH",
-                current_user=current_user,
-                new_values={"action": "Results sent to patient via WhatsApp", "phone": to_phone}
-            )
-            # ---------------------------------------------------------
-
-            session.commit()
-
-            # Activity Log: WhatsApp sent
-            log_activity_action(session, "SEND_WHATSAPP", f"Sent results via WhatsApp to {to_phone} for patient {patient.full_name}", current_user, "patient", patient.id)
-            session.commit()
-
-            return {"success": True, "message": "Result sent successfully"}
-        else:
-            return {"success": False, "error": report.get('message', 'WhatsApp API Error')}
+        return {"success": True, "message": "Sending in progress...", "poll": True}
             
     except Exception as e:
         traceback.print_exc()
+        _whatsapp_tasks[visit_id] = {"status": "failed", "message": str(e)}
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
+
+# ============================================================
+# ⚡ POLLING ENDPOINT — frontend checks this every 2 seconds
+# ============================================================
+@router.get("/api/whatsapp-status/{visit_id}")
+def whatsapp_send_status(visit_id: str, request: Request, session: Session = Depends(get_session)):
+    task = _whatsapp_tasks.get(visit_id)
+    if not task:
+        return {"status": "unknown", "message": "No active WhatsApp task for this visit."}
+    
+    response = {"status": task["status"], "message": task["message"]}
+    
+    # Clean up completed tasks from memory
+    if task["status"] in ("sent", "failed"):
+        _whatsapp_tasks.pop(visit_id, None)
+    
+    return response
 
 
 # ==========================================
 # 🤖 FREE AI ANALYSIS ROUTE
 # ==========================================
 @router.post("/api/ai-analyse")
-async def ai_analyse_results(req: AIRequest):
+def ai_analyse_results(req: AIRequest):
     if not _gemini_key:
         return {"success": False, "error": "AI service not configured. Set GEMINI_API_KEY environment variable."}
     try:
