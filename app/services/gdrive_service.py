@@ -41,8 +41,18 @@ def _get_service():
         return _service
 
     if not os.path.exists(TOKEN_FILE):
-        logger.error(f"Google Drive token file not found: {TOKEN_FILE}. Please run scripts/gdrive_auth.py")
-        return None
+        # Support Render Secret Files mounted at /etc/secrets/token.json
+        render_secret_token = "/etc/secrets/token.json"
+        if os.path.exists(render_secret_token):
+            try:
+                import shutil
+                shutil.copyfile(render_secret_token, TOKEN_FILE)
+                logger.info("Copied Google Drive token from Render Secret Files (/etc/secrets/token.json)")
+            except Exception as copy_err:
+                logger.warning(f"Could not copy /etc/secrets/token.json to writable path: {copy_err}")
+        if not os.path.exists(TOKEN_FILE):
+            logger.error(f"Google Drive token file not found: {TOKEN_FILE}. Please run scripts/gdrive_auth.py")
+            return None
 
     if not ROOT_FOLDER_ID:
         logger.error("GDRIVE_ROOT_FOLDER_ID not set in environment")

@@ -1,0 +1,33 @@
+# Render Blueprint — Raya System (NexLab LIS)
+# Deploy in one click on Render: New + -> Blueprint -> Connect alisaleem97/RayaSystem
+
+services:
+  - type: web
+    name: raya-system
+    runtime: docker
+    repo: https://github.com/alisaleem97/RayaSystem
+    branch: main
+    plan: free # Change to 'starter' ($7/mo) for 24/7 uptime and persistent disk support
+    healthCheckPath: /login
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: NEXLAB_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:///./lab_database.db
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GDRIVE_ROOT_FOLDER_ID
+        sync: false
+
+    # ── Optional: Persistent Disk (Requires 'starter' plan or higher) ──
+    # If you upgrade `plan: starter` above, uncomment the `disk:` block below
+    # and change DATABASE_URL to: sqlite:////home/user/app/data/lab_database.db
+    #
+    # disk:
+    #   name: raya-data
+    #   mountPath: /home/user/app/data
+    #   sizeGB: 1
