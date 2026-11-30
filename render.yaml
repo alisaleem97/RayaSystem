@@ -3,7 +3,7 @@
 
 services:
   - type: web
-    name: raya-system
+    name: nexlab
     runtime: docker
     repo: https://github.com/alisaleem97/RayaSystem
     branch: main
