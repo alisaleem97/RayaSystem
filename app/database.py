@@ -42,8 +42,26 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):
 
 
 def create_db_and_tables():
-    """Create all tables defined by SQLModel metadata. Runs once at startup."""
+    """Create all tables defined by SQLModel metadata and ensure schema columns exist."""
     SQLModel.metadata.create_all(engine)
+
+    # Auto-add any columns added in recent migrations if missing from existing SQLite tables
+    from sqlalchemy import text
+    _column_migrations = [
+        ("patient", "gdrive_folder_id", "TEXT DEFAULT NULL"),
+        ("patientvisit", "gdrive_file_id", "TEXT DEFAULT NULL"),
+        ("labinfo", "whatsapp_group_id", "VARCHAR DEFAULT NULL"),
+        ("labinfo", "whatsapp_notify_enabled", "BOOLEAN DEFAULT 0"),
+    ]
+    with engine.begin() as conn:
+        for table_name, col_name, col_def in _column_migrations:
+            try:
+                rows = conn.execute(text(f"PRAGMA table_info([{table_name}])")).fetchall()
+                existing_cols = {r[1] for r in rows}
+                if rows and col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE [{table_name}] ADD COLUMN {col_name} {col_def}"))
+            except Exception:
+                pass
 
 
 def get_session():

@@ -16,6 +16,7 @@ router = APIRouter()
 # DASHBOARD & AUTH
 # ===========================
 @router.get("/", response_class=HTMLResponse)
+@router.get("/dashboard", response_class=HTMLResponse)
 def dashboard(request: Request, session: Session = Depends(get_session)):
     # Check login
     current_user = get_current_user(request, session)
